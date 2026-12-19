@@ -1,0 +1,41 @@
+.dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: var(--space-5);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+.dialog::backdrop {
+  background: var(--overlay);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+.title {
+  font-size: var(--fs-body);
+}
+.list {
+  margin: 0;
+  display: grid;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.row dd {
+  margin: 0;
+  display: flex;
+  gap: var(--space-1);
+}

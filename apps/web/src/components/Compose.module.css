@@ -1,0 +1,98 @@
+.panel {
+  position: fixed;
+  right: var(--space-6);
+  bottom: 0;
+  width: min(580px, calc(100vw - 32px));
+  height: min(600px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-pop);
+  z-index: 50;
+  animation: rise var(--dur) var(--ease);
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.title {
+  font-size: var(--fs-md);
+}
+.fields {
+  flex: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 38px;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.label {
+  width: 56px;
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+.bare {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: var(--fs-md);
+}
+.fromSelect,
+.fixedFrom {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-md);
+}
+.fromSelect select {
+  cursor: pointer;
+}
+.fromSelect select option {
+  background: var(--bg);
+  color: var(--text);
+}
+.body {
+  flex: 1;
+  border: none;
+  resize: none;
+  outline: none;
+  padding: var(--space-4);
+  background: transparent;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+  flex: none;
+}
+.error {
+  margin-right: auto;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}

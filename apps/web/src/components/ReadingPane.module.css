@@ -1,0 +1,117 @@
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+.empty {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--header-h);
+  flex: none;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.spacer {
+  flex: 1;
+}
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+.header {
+  margin-bottom: var(--space-6);
+}
+.subject {
+  font-size: var(--fs-lg);
+  line-height: 1.3;
+  margin-bottom: var(--space-3);
+}
+.meta {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+.fromRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.fromName {
+  font-weight: var(--fw-strong);
+  font-size: var(--fs-md);
+}
+.date {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.recipients {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.accountTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.attachments {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-6) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+.attachment:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+.attName {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skeletonTitle,
+.skeletonLine {
+  height: 14px;
+  width: 60%;
+  border-radius: var(--radius-sm);
+  background: var(--skeleton);
+  margin-bottom: var(--space-3);
+}
+.skeletonLine {
+  width: 35%;
+  height: 10px;
+}

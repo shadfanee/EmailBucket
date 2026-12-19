@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@emailbucket/core": "*",
     "@tanstack/react-query": "^5.108.9",
     "dompurify": "^3.3.1",
     "react": "^19.3.1",

@@ -1,0 +1,102 @@
+.list {
+  flex: 1;
+  overflow-y: auto;
+  outline: none;
+}
+.row {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 10px var(--space-4) 10px 26px;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
+  user-select: none;
+}
+.row:hover {
+  background: var(--bg-hover);
+}
+.row.selected {
+  background: var(--bg-selected);
+}
+.list:focus-visible .row.focused,
+.row.focused {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.unreadDot {
+  position: absolute;
+  left: 10px;
+  top: 17px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.unread .unreadDot {
+  background: var(--accent);
+}
+.line1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.sender {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+}
+.unread .sender,
+.unread .subject {
+  font-weight: var(--fw-strong);
+}
+.clip {
+  color: var(--text-faint);
+  flex: none;
+}
+.time {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.unread .time {
+  color: var(--accent);
+}
+.subject,
+.snippet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.snippet {
+  color: var(--text-faint);
+}
+.more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4);
+  color: var(--text-faint);
+}
+.skeletonRow {
+  display: grid;
+  gap: 7px;
+  padding: 13px var(--space-4) 13px 26px;
+  border-bottom: 1px solid var(--border);
+}
+.bar {
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.barFaint {
+  opacity: 0.6;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
