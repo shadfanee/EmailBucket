@@ -26,7 +26,7 @@ EmailBucket is a self-hosted email app that runs on your own machine. It connect
 You need [Docker](https://docs.docker.com/get-docker/) with the Compose plugin.
 
 ```bash
-git clone https://github.com/<you>/EmailBucket.git
+git clone https://github.com/shadfanee/EmailBucket.git
 cd EmailBucket
 docker compose up -d
 ```
