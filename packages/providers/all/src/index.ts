@@ -9,5 +9,8 @@ import { outlookProvider } from '@emailbucket/provider-outlook';
  * The UI, API and MCP server pick it up automatically.
  */
 export function createProviderRegistry(): ProviderRegistry {
-  return new ProviderRegistry().register(gmailProvider).register(outlookProvider).register(demoProvider);
+  return new ProviderRegistry()
+    .register(gmailProvider)
+    .register(outlookProvider)
+    .register(demoProvider);
 }

@@ -15,6 +15,10 @@
     "@emailbucket/providers": "*",
     "@emailbucket/services": "*",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "pino": "^10.4.0",
     "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@emailbucket/provider-demo": "*"
   }
 }

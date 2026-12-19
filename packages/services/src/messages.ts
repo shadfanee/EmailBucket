@@ -24,6 +24,8 @@ export interface MessageQuery {
   accountId?: string;
   /** Omit or 'all' for every folder. */
   folder?: Folder | 'all';
+  /** Restrict to several folders (ignored when `folder` is a single folder). */
+  folders?: Folder[];
   search?: string;
   unreadOnly?: boolean;
   since?: Date;
@@ -101,6 +103,7 @@ export class MessageService {
     const conditions: SQL[] = [];
     if (query.accountId) conditions.push(eq(messages.accountId, query.accountId));
     if (query.folder && query.folder !== 'all') conditions.push(eq(messages.folder, query.folder));
+    else if (query.folders?.length) conditions.push(inArray(messages.folder, query.folders));
     if (query.unreadOnly) conditions.push(eq(messages.isRead, false));
     if (query.since) conditions.push(gte(messages.receivedAt, query.since));
     if (query.search) {

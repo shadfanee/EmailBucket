@@ -85,7 +85,11 @@ export interface MasterKeyInfo {
  * generating it on first run. The file is created with mode 0600 and the `wx`
  * flag, so two processes starting at once can't overwrite each other's key.
  */
-export function loadOrCreateMasterKey(dataDir: string, env = process.env): MasterKeyInfo {
+export function loadOrCreateMasterKey(
+  dataDir: string,
+  env = process.env,
+  options: { create?: boolean } = {},
+): MasterKeyInfo {
   const fromEnv = env.EMAILBUCKET_MASTER_KEY;
   if (fromEnv)
     return { key: parseMasterKey(fromEnv), created: false, source: 'EMAILBUCKET_MASTER_KEY' };
@@ -95,6 +99,11 @@ export function loadOrCreateMasterKey(dataDir: string, env = process.env): Maste
     return { key: parseMasterKey(readFileSync(path, 'utf8')), created: false, source: path };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
+  if (options.create === false) {
+    throw new Error(
+      `No master key found at ${path}. Start the EmailBucket server once so it can create one.`,
+    );
   }
 
   mkdirSync(dirname(path), { recursive: true });

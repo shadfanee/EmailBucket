@@ -21,8 +21,7 @@ export function findRepoRoot(start = process.cwd()): string | null {
 }
 
 /** Loads `<repo root>/.env` if it exists. Existing environment variables win. */
-export function loadDotEnv(): void {
-  const root = findRepoRoot();
+export function loadDotEnv(root = findRepoRoot()): void {
   if (!root) return;
   const path = join(root, '.env');
   if (existsSync(path)) process.loadEnvFile(path);
@@ -41,9 +40,14 @@ export interface AppConfig {
   webDistDir: string | null;
 }
 
-export function loadConfig(env = process.env): AppConfig {
-  loadDotEnv();
-  const root = findRepoRoot() ?? process.cwd();
+/**
+ * Reads configuration from the environment (and `.env`). `scriptDir` lets
+ * entry points find the repo root even when started from another working
+ * directory, e.g. by Claude Desktop.
+ */
+export function loadConfig(env = process.env, scriptDir?: string): AppConfig {
+  const root = findRepoRoot() ?? (scriptDir ? findRepoRoot(scriptDir) : null) ?? process.cwd();
+  loadDotEnv(root);
   const resolveFromRoot = (p: string) => (isAbsolute(p) ? p : resolve(root, p));
   const port = Number(env.PORT ?? 8080);
   const publicUrl = (env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/+$/, '');

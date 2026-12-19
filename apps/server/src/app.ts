@@ -66,12 +66,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ZodError) {
       const first = err.issues[0];
-      return reply
-        .code(400)
-        .send({
-          error: first ? `${first.path.join('.') || 'input'}: ${first.message}` : 'Invalid input',
-          code: 'validation',
-        });
+      return reply.code(400).send({
+        error: first ? `${first.path.join('.') || 'input'}: ${first.message}` : 'Invalid input',
+        code: 'validation',
+      });
     }
     if (err instanceof UserError)
       return reply.code(err.status).send({ error: err.message, code: err.code });

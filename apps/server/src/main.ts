@@ -4,11 +4,13 @@ import { createDb, runMigrations, waitForDatabase } from '@emailbucket/db';
 import { createProviderRegistry } from '@emailbucket/providers';
 import { createServices } from '@emailbucket/services';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.js';
 
-const config = loadConfig();
-const repoRoot = findRepoRoot();
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+const config = loadConfig(process.env, scriptDir);
+const repoRoot = findRepoRoot() ?? findRepoRoot(scriptDir);
 const logger = pino({
   level: config.logLevel,
   // Defense in depth: tokens and secrets should never reach the logger, but strip them if they do.
