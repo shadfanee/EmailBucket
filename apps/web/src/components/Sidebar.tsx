@@ -126,7 +126,7 @@ export function Sidebar({
           </>
         )}
 
-        {scope && (
+        {scope && accounts.length > 0 && (
           <>
             <h2 className={styles.heading}>Folders</h2>
             <ul className={styles.list}>
