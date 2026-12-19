@@ -11,11 +11,13 @@
   "dependencies": {
     "@emailbucket/core": "*",
     "@emailbucket/db": "*",
+    "@emailbucket/provider-demo": "*",
     "@emailbucket/providers": "*",
     "@emailbucket/services": "*",
     "@fastify/static": "^11.0.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.6.2",
+    "pino": "^10.4.0",
     "zod": "^4.1.12"
   }
 }
