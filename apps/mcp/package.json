@@ -1,0 +1,20 @@
+{
+  "name": "@emailbucket/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stdio": "tsx src/stdio.ts",
+    "http": "tsx watch --clear-screen=false src/http.ts",
+    "build": "tsup",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@emailbucket/core": "*",
+    "@emailbucket/db": "*",
+    "@emailbucket/providers": "*",
+    "@emailbucket/services": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.1.12"
+  }
+}

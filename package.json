@@ -1,0 +1,50 @@
+{
+  "name": "emailbucket",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted unified inbox for Gmail and Outlook, with an MCP server for AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/db",
+    "packages/services",
+    "packages/providers/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev -w @emailbucket/server",
+    "dev:web": "npm run dev -w @emailbucket/web",
+    "db:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres",
+    "db:generate": "npm run generate -w @emailbucket/db",
+    "db:migrate": "npm run migrate -w @emailbucket/db",
+    "mcp:stdio": "npm run stdio -w @emailbucket/mcp",
+    "mcp:http": "npm run http -w @emailbucket/mcp",
+    "build": "npm run build -w @emailbucket/web && npm run build -w @emailbucket/server && npm run build -w @emailbucket/mcp",
+    "start": "node apps/server/dist/server.js",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.3",
+    "tsup": "^8.5.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,6 @@
+# Development override: exposes Postgres on localhost for `npm run dev`.
+# Usage: npm run db:up
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:5432:5432'

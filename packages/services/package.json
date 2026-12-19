@@ -1,0 +1,21 @@
+{
+  "name": "@emailbucket/services",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@emailbucket/core": "*",
+    "@emailbucket/db": "*",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@emailbucket/provider-demo": "*"
+  }
+}

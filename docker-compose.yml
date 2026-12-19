@@ -1,0 +1,61 @@
+name: emailbucket
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: emailbucket
+      # Postgres is only reachable on the internal compose network.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-emailbucket}
+      POSTGRES_DB: emailbucket
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U emailbucket -d emailbucket']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  server:
+    build: .
+    image: emailbucket:local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://emailbucket:${POSTGRES_PASSWORD:-emailbucket}@postgres:5432/emailbucket
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MCP_PUBLIC_URL: http://localhost:${MCP_PORT:-3100}/mcp
+      RUNNING_IN_DOCKER: '1'
+    ports:
+      - '127.0.0.1:${PORT:-8080}:8080'
+    volumes:
+      - appdata:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/api/health']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mcp:
+    image: emailbucket:local
+    command: ['node', 'mcp/http.js']
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://emailbucket:${POSTGRES_PASSWORD:-emailbucket}@postgres:5432/emailbucket
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - '127.0.0.1:${MCP_PORT:-3100}:3100'
+    volumes:
+      - appdata:/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  appdata:
