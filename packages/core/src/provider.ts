@@ -51,7 +51,8 @@ export interface AccountProfile {
 export interface ProviderSession {
   ctx: ProviderContext;
   accountEmail: string;
-  getAccessToken(): Promise<string>;
+  /** Returns a valid access token. Pass `true` after a 401 to force a refresh. */
+  getAccessToken(forceRefresh?: boolean): Promise<string>;
 }
 
 export interface DeletedRef {

@@ -6,6 +6,7 @@ import {
   makeSnippet,
   htmlToPlainText,
   ProviderAuthError,
+  replySubject,
   toAddresses,
   type EmailAddress,
   type OutgoingDraft,
@@ -69,7 +70,7 @@ export class SendService {
     if (to.length + cc.length + bcc.length > MAX_RECIPIENTS) {
       throw new UserError(`Too many recipients (max ${MAX_RECIPIENTS})`);
     }
-    const subject = input.subject.replace(/[\r\n]+/g, ' ').trim();
+    let subject = input.subject.replace(/[\r\n]+/g, ' ').trim();
     const bodyFormat = input.bodyFormat ?? 'text';
 
     let replyTo: OutgoingDraft['replyTo'];
@@ -81,6 +82,8 @@ export class SendService {
           'account_mismatch',
         );
       }
+      // Providers thread replies by subject too, so default to "Re: <original>".
+      if (!subject) subject = replySubject(original.subject);
       replyTo = {
         providerMessageId: original.providerMessageId,
         threadId: original.threadId,

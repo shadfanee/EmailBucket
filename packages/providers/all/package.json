@@ -12,7 +12,6 @@
   "dependencies": {
     "@emailbucket/core": "*",
     "@emailbucket/provider-demo": "*",
-    "@emailbucket/provider-gmail": "*",
-    "@emailbucket/provider-outlook": "*"
+    "@emailbucket/provider-gmail": "*"
   }
 }

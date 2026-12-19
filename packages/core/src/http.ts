@@ -109,3 +109,73 @@ export async function mapLimit<T, R>(
   await Promise.all(workers);
   return results;
 }
+
+export interface AuthorizedRequest {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  /** Human-readable operation name used in error messages. */
+  context: string;
+  /** Status codes returned to the caller instead of thrown (e.g. 404). */
+  allowStatus?: number[];
+  retry?: RetryOptions;
+}
+
+interface TokenSource {
+  ctx: { fetch: typeof fetch };
+  getAccessToken(forceRefresh?: boolean): Promise<string>;
+}
+
+/**
+ * Calls a provider API with a bearer token. Retries 429/5xx with backoff,
+ * refreshes the token once on 401, and maps failures to typed errors.
+ */
+export async function authorizedRequest(
+  session: TokenSource,
+  url: string,
+  req: AuthorizedRequest,
+): Promise<Response> {
+  const send = async (token: string) => {
+    const headers: Record<string, string> = { authorization: `Bearer ${token}`, ...req.headers };
+    let body: string | undefined;
+    if (req.body !== undefined) {
+      if (typeof req.body === 'string') body = req.body;
+      else {
+        body = JSON.stringify(req.body);
+        headers['content-type'] ??= 'application/json';
+      }
+    }
+    return fetchWithRetry(
+      session.ctx.fetch,
+      url,
+      { method: req.method ?? 'GET', headers, ...(body !== undefined ? { body } : {}) },
+      req.retry,
+    );
+  };
+
+  let response = await send(await session.getAccessToken());
+  if (response.status === 401) {
+    await response.body?.cancel().catch(() => undefined);
+    response = await send(await session.getAccessToken(true));
+  }
+  if (response.ok || req.allowStatus?.includes(response.status)) return response;
+
+  // Some APIs (Gmail) signal quota problems with 403.
+  if (response.status === 403) {
+    const text = await response
+      .clone()
+      .text()
+      .catch(() => '');
+    if (/rate ?limit|quota|userRateLimitExceeded|ApplicationThrottled/i.test(text)) {
+      throw new RateLimitError(
+        `${req.context}: rate limited by provider`,
+        parseRetryAfter(response.headers.get('retry-after')) ?? 60_000,
+      );
+    }
+  }
+  throw await toProviderError(response, req.context);
+}
+
+export async function readJson<T>(response: Response): Promise<T> {
+  return (await response.json()) as T;
+}

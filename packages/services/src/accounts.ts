@@ -275,9 +275,9 @@ export class AccountService {
       : null;
     let expiresAt = account.accessTokenExpiresAt?.getTime() ?? 0;
 
-    const getAccessToken = async (): Promise<string> => {
+    const getAccessToken = async (forceRefresh = false): Promise<string> => {
       if (provider.authType === 'none') return 'none';
-      if (accessToken && expiresAt - Date.now() > 60_000) return accessToken;
+      if (!forceRefresh && accessToken && expiresAt - Date.now() > 60_000) return accessToken;
       const inflight = this.refreshing.get(account.id);
       if (inflight) return inflight;
       const promise = this.refresh(account, provider, ctx).then((t) => {
