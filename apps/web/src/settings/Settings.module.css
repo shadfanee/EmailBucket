@@ -359,3 +359,84 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Add account */
+.addEmail,
+.addFound {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.addEmail :global(.field) {
+  max-width: 420px;
+}
+.addIntro {
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+.addFound .addIntro {
+  padding: 0;
+}
+.inlineNote {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+}
+.foundCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.foundCard > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.foundCard strong {
+  overflow-wrap: anywhere;
+}
+.foundCard span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+.providerChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.providerChoice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.providerChoice:hover {
+  background: var(--bg-hover);
+}
+.addFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}

@@ -39,7 +39,8 @@ const oauthProvider: EmailProvider = {
     { key: 'clientSecret', label: 'Client secret', type: 'secret', required: true, secret: true },
   ],
   getAuthUrl: (ctx, p) =>
-    `https://auth.example/?client_id=${ctx.credentials.clientId}&state=${p.state}`,
+    `https://auth.example/?client_id=${ctx.credentials.clientId}&state=${p.state}` +
+    (p.loginHint ? `&login_hint=${encodeURIComponent(p.loginHint)}` : ''),
   async handleCallback() {
     return {
       tokens: {
@@ -185,6 +186,13 @@ describe('provider credentials + OAuth', () => {
     );
     expect((await s.accounts.resolve('someone@example.com')).id).toBe(account.id);
     await s.accounts.remove(account.id);
+  });
+
+  it('passes the address from "Add account" on as a sign-in hint', async () => {
+    const url = new URL(await s.accounts.startOAuth('oauthy', undefined, ' me@corp.example '));
+    expect(url.searchParams.get('login_hint')).toBe('me@corp.example');
+    const plain = new URL(await s.accounts.startOAuth('oauthy', undefined, 'not an address'));
+    expect(plain.searchParams.has('login_hint')).toBe(false);
   });
 });
 

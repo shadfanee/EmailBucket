@@ -92,6 +92,35 @@ export interface InitialSyncOptions {
   resumeCursor?: string;
 }
 
+/** How the add-account wizard recognises addresses a provider hosts. */
+export interface DetectHints {
+  /** The address's domain, e.g. /^gmail\.com$/. */
+  domains?: RegExp[];
+  /** The domain's mail exchangers (MX hosts), e.g. Google Workspace on a custom domain. */
+  mx?: RegExp[];
+  /** False when the provider's servers refuse IMAP passwords, so no password fallback is offered. */
+  imapPasswords?: boolean;
+}
+
+/** What a password provider found out about an address's mail servers. */
+export interface DiscoveredSettings {
+  /** Account field values to start the sign-in form with (without the password). */
+  values: Record<string, string>;
+  /** Where the settings came from. 'guess' means nothing was found. */
+  source: 'autoconfig' | 'directory' | 'dns' | 'probe' | 'guess';
+  /** Short description of the servers, e.g. "imap.example.com and smtp.example.com". */
+  summary: string;
+  /** True when the mail service only allows OAuth sign-in, so a password won't work. */
+  oauthOnly?: boolean;
+}
+
+export interface DiscoveryContext {
+  fetch: typeof fetch;
+  logger: Logger;
+  /** Aborted when the lookup takes too long. */
+  signal: AbortSignal;
+}
+
 export interface AttachmentData {
   filename: string;
   mimeType: string;
@@ -118,6 +147,8 @@ export interface EmailProvider {
   readonly hidden?: boolean;
   /** Hint shown to the user when re-authentication is required. */
   readonly reauthHint?: string;
+  /** Lets "Add account" pick this provider from an email address. */
+  readonly detect?: DetectHints;
 
   // OAuth providers (authType 'oauth2') implement these three.
   getAuthUrl?(
@@ -144,6 +175,15 @@ export interface EmailProvider {
     ctx: ProviderContext,
     values: Record<string, string>,
   ): Promise<{ profile: AccountProfile; credentials: Record<string, string> }>;
+  /**
+   * Looks up the server settings for an address (autoconfig, DNS and so on), so the
+   * user only has to enter the password. `mx` holds the domain's mail exchangers.
+   */
+  discoverSettings?(
+    ctx: DiscoveryContext,
+    email: string,
+    hints: { mx: string[] },
+  ): Promise<DiscoveredSettings>;
 
   initialSync(session: ProviderSession, options: InitialSyncOptions): Promise<SyncPage>;
   incrementalSync(session: ProviderSession, cursor: string): Promise<SyncPage>;

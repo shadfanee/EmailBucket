@@ -9,6 +9,8 @@ export interface ServiceDeps {
   /** Base URL used to build OAuth redirect URIs, e.g. http://localhost:8080 */
   publicUrl: string;
   fetch?: typeof fetch;
+  /** DNS MX lookup, replaceable in tests. */
+  resolveMx?: (domain: string) => Promise<{ exchange: string; priority: number }[]>;
 }
 
 export const silentLogger: Logger = {

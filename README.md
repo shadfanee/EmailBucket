@@ -12,6 +12,7 @@ EmailBucket is a self-hosted email app that runs on your own machine. It connect
 
 - **Gmail and Outlook**: personal Outlook.com/Hotmail and Microsoft 365 accounts both work. Gmail uses the Gmail REST API and Outlook uses Microsoft Graph.
 - **Any other mailbox over IMAP and SMTP**: work or school mail, your own domain, Fastmail, iCloud, Yahoo and more, with the account's password or an app password. No developer setup needed.
+- **Add an account from just the address**: EmailBucket recognises Gmail and Outlook (including Google Workspace and Microsoft 365 on your own domain) and looks up the IMAP and SMTP servers for everything else, so usually you only type the password.
 - **Separate accounts plus All mail**: each account has its own view. All mail merges them by date, and an account color marks where each message came from.
 - **Everything is configured in the UI**: you paste your own OAuth client credentials and connect accounts in Settings. No accounts or secrets live in code or config files.
 - **Incremental sync**: Gmail uses `history.list`, Outlook uses Graph delta queries, IMAP uses CONDSTORE where the server has it. Each account is polled on its own schedule with backoff, and one failing account never blocks the others.
@@ -41,7 +42,7 @@ docker compose logs server      # look for "enter this setup code"
 
 Then add an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) and save the recovery codes it gives you. After that, EmailBucket shows a short setup screen; tick **Load demo data** if you'd like to look around first. See [Signing in](#signing-in) for passkeys and what to do if you're locked out.
 
-To connect a mailbox over IMAP, go to **Settings → Accounts → Add account → Other mail (IMAP)** and sign in with its password (see [Other mail](#other-mail-imap-and-smtp)). For Gmail and Outlook, create OAuth credentials with Google and/or Microsoft first (steps below), paste them in **Settings → Providers**, then use **Add account**.
+To connect a mailbox, go to **Settings → Accounts → Add account** and enter its address. EmailBucket works out how it signs in (see [Adding accounts](#adding-accounts)). Gmail and Outlook addresses need OAuth credentials from Google or Microsoft once (steps below), pasted in **Settings → Providers**; any other mailbox just needs its password.
 
 | Service      | Address                     | Notes                                   |
 | ------------ | --------------------------- | --------------------------------------- |
@@ -50,6 +51,16 @@ To connect a mailbox over IMAP, go to **Settings → Accounts → Add account �
 | Postgres     | internal                    | Not exposed outside the compose network |
 
 To change ports or the public URL, copy `.env.example` to `.env` and edit it. If you change `PORT` or `PUBLIC_URL`, your OAuth redirect URIs change too. Settings → Providers always shows the exact URI to register.
+
+## Adding accounts
+
+**Settings → Accounts → Add account** starts with the email address and picks the way in:
+
+- **Gmail and Outlook addresses**, and custom domains whose mail is hosted by Google Workspace or Microsoft 365 (found from the domain's MX records), sign in with Google or Microsoft. The address is passed on so the right account is preselected. If you haven't set up that provider yet, you're sent to **Settings → Providers** first. Gmail also offers _Use an app password instead_; Microsoft doesn't accept passwords from mail apps.
+- **Everything else** uses IMAP and SMTP with the server settings filled in. EmailBucket looks for them, in this order, in the domain's own autoconfig file (`autoconfig.<domain>`, HTTPS only), [Mozilla's ISPDB](https://github.com/thunderbird/autoconfig) (the directory Thunderbird uses) for the domain and for its mail host's domain, DNS service records ([RFC 6186](https://www.rfc-editor.org/rfc/rfc6186)), and finally `imap.`, `mail.` and `smtp.` at the domain over a verified TLS connection. If nothing is found, the usual names are filled in and the server settings are shown so you can correct them.
+- **Choose the provider yourself** skips the lookup.
+
+The lookup runs on your EmailBucket server. Mozilla's ISPDB only ever receives the domain (`example.com`), never the address. The domain's own autoconfig server receives the address, as it does from Thunderbird. Nothing signs in until you enter the password, and then the settings are checked before anything is saved.
 
 ## Provider setup
 
@@ -90,10 +101,10 @@ You need access to a Microsoft Entra tenant to register an app. The directory th
 
 ### Other mail (IMAP and SMTP)
 
-Any mailbox that offers IMAP (reading) and SMTP (sending) works: a university or company mailbox, your own domain at a host, Fastmail, iCloud, Yahoo, Zoho, a server you run. Use **Settings → Accounts → Add account → Other mail (IMAP)** and enter the address and password.
+Any mailbox that offers IMAP (reading) and SMTP (sending) works: a university or company mailbox, your own domain at a host, Fastmail, iCloud, Yahoo, Zoho, a server you run. Use **Settings → Accounts → Add account**, enter the address, and EmailBucket fills in the server settings it finds (see [Adding accounts](#adding-accounts)); then enter the password.
 
 - **Password or app password.** If the account has 2-step verification, the normal password usually won't work over IMAP. Create an _app password_ in the account's security settings and use that instead.
-- **Server settings.** Left blank, EmailBucket tries `imap.` and `smtp.` at your address's domain with SSL/TLS (ports 993 and 465). If that's not right, open **Server settings**: your provider's help pages or your IT department list the values, usually as "IMAP settings". A few common ones:
+- **Server settings.** If the lookup finds nothing, or you choose **Other mail (IMAP)** yourself and leave them blank, EmailBucket tries `imap.` and `smtp.` at your address's domain with SSL/TLS (ports 993 and 465). If that's not right, open **Server settings**: your provider's help pages or your IT department list the values, usually as "IMAP settings". A few common ones:
 
 | Provider | IMAP server           | SMTP server                      |
 | -------- | --------------------- | -------------------------------- |
@@ -206,6 +217,8 @@ export const fastmailProvider: EmailProvider = {
     { key: 'clientId', label: 'Client ID', type: 'text', required: true, secret: false },
     { key: 'clientSecret', label: 'Client secret', type: 'secret', required: true, secret: true },
   ],
+  // Optional: lets Add account recognise addresses by domain or MX host.
+  detect: { domains: [/^fastmail\.com$/], mx: [/\.messagingengine\.com$/] },
 
   getAuthUrl(ctx, { state, codeChallenge }) {
     /* build the consent URL */

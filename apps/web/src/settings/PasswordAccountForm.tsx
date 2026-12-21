@@ -13,6 +13,10 @@ interface Props {
   account?: AccountDto;
   /** Values to start with, e.g. detected server settings. */
   initial?: Record<string, string>;
+  /** Show the server settings unfolded, e.g. when they were only guessed. */
+  openServerSettings?: boolean;
+  /** The field that gets the cursor first. */
+  autoFocusKey?: string;
   onDone: (account: AccountDto) => void;
   onCancel: () => void;
 }
@@ -22,11 +26,13 @@ function Field({
   value,
   onChange,
   keepSecret,
+  autoFocus,
 }: {
   field: CredentialField;
   value: string;
   onChange: (v: string) => void;
   keepSecret: boolean;
+  autoFocus?: boolean;
 }) {
   const id = `acct-${field.key}`;
   return (
@@ -66,6 +72,7 @@ function Field({
             field.type === 'secret' ? 'new-password' : field.type === 'email' ? 'email' : 'off'
           }
           spellCheck={false}
+          autoFocus={autoFocus}
           {...(field.type === 'number' ? { min: 1, max: 65535 } : {})}
         />
       )}
@@ -75,7 +82,15 @@ function Field({
 }
 
 /** Sign-in form for providers that use a password, built from the provider's account fields. */
-export function PasswordAccountForm({ provider, account, initial, onDone, onCancel }: Props) {
+export function PasswordAccountForm({
+  provider,
+  account,
+  initial,
+  openServerSettings,
+  autoFocusKey,
+  onDone,
+  onCancel,
+}: Props) {
   const qc = useQueryClient();
   const toast = useToast();
   const [values, setValues] = useState<Record<string, string>>(() => ({
@@ -114,15 +129,17 @@ export function PasswordAccountForm({ provider, account, initial, onDone, onCanc
           value={values[f.key] ?? ''}
           onChange={(v) => set(f.key, v)}
           keepSecret={Boolean(account) && f.secret}
+          autoFocus={f.key === autoFocusKey}
         />
       ))}
       {server.length > 0 && (
-        <details className={styles.serverSettings} open={Boolean(initial) || undefined}>
+        <details className={styles.serverSettings} open={openServerSettings || undefined}>
           <summary>Server settings</summary>
           <p className="field-help">
-            Leave these blank to try <code>imap.</code> and <code>smtp.</code> at your address's
-            domain. Your mail provider or IT department lists the right values, often under "IMAP
-            settings".
+            {values.imapHost
+              ? 'Change these only if sign-in fails.'
+              : "Leave these blank to try imap. and smtp. at your address's domain."}{' '}
+            Your mail provider or IT department lists the right values, often under "IMAP settings".
           </p>
           <div className={styles.serverGrid}>
             {server.map((f) => (

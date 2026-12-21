@@ -167,6 +167,12 @@ export const gmailProvider = {
     'Uses the Gmail API with your own Google Cloud OAuth client (type "Web application"). Add the redirect URI below to the client, and add yourself as a test user while the app is in Testing mode.',
   setupUrl: 'https://console.cloud.google.com/apis/credentials',
   reauthHint: REAUTH_HINT,
+  detect: {
+    domains: [/^(gmail|googlemail)\.com$/],
+    // Google Workspace on a custom domain.
+    mx: [/(^|\.)google\.com$/, /(^|\.)googlemail\.com$/],
+    imapPasswords: true,
+  },
   credentialFields: [
     {
       key: 'clientId',

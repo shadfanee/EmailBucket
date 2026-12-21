@@ -19,8 +19,16 @@ export async function accountRoutes(app: FastifyInstance, { services }: AppOptio
   const valuesSchema = z.record(z.string().max(64), z.string().max(1024));
 
   app.post('/accounts/connect', async (req) => {
-    const { providerId } = z.object({ providerId: z.string() }).parse(req.body);
-    return { authUrl: await services.accounts.startOAuth(providerId) };
+    const { providerId, email } = z
+      .object({ providerId: z.string(), email: z.string().max(320).optional() })
+      .parse(req.body);
+    return { authUrl: await services.accounts.startOAuth(providerId, undefined, email) };
+  });
+
+  // "Add account": works out the provider and server settings from an address.
+  app.post('/accounts/discover', async (req) => {
+    const { email } = z.object({ email: z.string().max(320) }).parse(req.body);
+    return services.discovery.discover(email);
   });
 
   // Accounts that sign in with a password (IMAP/SMTP). The server checks the sign-in first.

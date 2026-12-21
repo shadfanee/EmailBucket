@@ -8,6 +8,7 @@ import { AuditService } from './audit.js';
 import { SendService } from './send.js';
 import { McpTokenService } from './mcp-tokens.js';
 import { AuthService } from './auth.js';
+import { DiscoveryService } from './discovery.js';
 
 export * from './deps.js';
 export * from './settings.js';
@@ -19,6 +20,7 @@ export * from './audit.js';
 export * from './send.js';
 export * from './mcp-tokens.js';
 export * from './auth.js';
+export * from './discovery.js';
 
 export interface Services {
   deps: ServiceDeps;
@@ -31,6 +33,7 @@ export interface Services {
   send: SendService;
   mcpTokens: McpTokenService;
   auth: AuthService;
+  discovery: DiscoveryService;
 }
 
 export function createServices(deps: ServiceDeps): Services {
@@ -50,5 +53,6 @@ export function createServices(deps: ServiceDeps): Services {
     send: new SendService(deps, accounts, messages, audit),
     mcpTokens: new McpTokenService(deps),
     auth: new AuthService(deps, { publicUrl: deps.publicUrl }),
+    discovery: new DiscoveryService(deps),
   };
 }

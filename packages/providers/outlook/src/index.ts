@@ -273,6 +273,16 @@ export const outlookProvider = {
     'Uses Microsoft Graph with your own app registration in Microsoft Entra ID. Choose "Accounts in any organizational directory and personal Microsoft accounts", add the redirect URI below as a Web platform redirect, and create a client secret.',
   setupUrl: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
   reauthHint: REAUTH_HINT,
+  detect: {
+    domains: [
+      /^(outlook|hotmail|live)\.[a-z]{2,3}(\.[a-z]{2})?$/,
+      /^(msn|windowslive|passport)\.com$/,
+    ],
+    // Microsoft 365 on a custom domain.
+    mx: [/\.protection\.outlook\.com$/, /\.mx\.microsoft$/],
+    // Microsoft turned off password sign-in for IMAP and SMTP.
+    imapPasswords: false,
+  },
   credentialFields: [
     {
       key: 'clientId',

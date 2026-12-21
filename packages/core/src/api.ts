@@ -102,6 +102,30 @@ export interface ProviderDto {
   redirectUri: string;
 }
 
+/** What "Add account" found out about an email address. */
+export interface DiscoveryDto {
+  email: string;
+  domain: string;
+  /** False when the domain has no mail servers (likely a typo); null when DNS couldn't tell. */
+  receivesMail: boolean | null;
+  /** A provider with its own sign-in that hosts this address, e.g. Google Workspace. */
+  match: {
+    providerId: string;
+    /** 'domain' for e.g. gmail.com, 'mx' for a custom domain hosted there. */
+    via: 'domain' | 'mx';
+    /** True when signing in with an (app) password over IMAP also works. */
+    passwordFallback: boolean;
+  } | null;
+  /** How to sign in with a password instead, when that can work. */
+  password: {
+    providerId: string;
+    values: Record<string, string>;
+    source: 'autoconfig' | 'directory' | 'dns' | 'probe' | 'guess';
+    summary: string;
+    oauthOnly: boolean;
+  } | null;
+}
+
 export interface SettingsDto {
   pollIntervalSec: number;
   initialSyncDays: number;

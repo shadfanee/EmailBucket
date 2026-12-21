@@ -7,6 +7,7 @@ import {
   encrypt,
   encryptJson,
   errorMessage,
+  isValidEmail,
   ProviderAuthError,
   ProviderError,
   randomToken,
@@ -156,7 +157,7 @@ export class AccountService {
   // ── OAuth ────────────────────────────────────────────────────────────────
 
   /** Starts an OAuth flow and returns the provider's consent URL. */
-  async startOAuth(providerId: string, accountId?: string): Promise<string> {
+  async startOAuth(providerId: string, accountId?: string, loginHint?: string): Promise<string> {
     const provider = this.deps.registry.get(providerId);
     if (provider.authType !== 'oauth2' || !provider.getAuthUrl)
       throw new UserError(`${provider.displayName} does not use OAuth`);
@@ -177,7 +178,11 @@ export class AccountService {
     return provider.getAuthUrl(ctx, {
       state,
       codeChallenge: pkce.challenge,
-      ...(account ? { loginHint: account.email } : {}),
+      ...(account
+        ? { loginHint: account.email }
+        : loginHint && isValidEmail(loginHint.trim())
+          ? { loginHint: loginHint.trim() }
+          : {}),
     });
   }
 

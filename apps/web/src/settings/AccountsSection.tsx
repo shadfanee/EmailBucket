@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AccountDto, ProviderDto } from '@emailbucket/core/api';
+import type { AccountDto } from '@emailbucket/core/api';
 import { api } from '../api/client';
 import { keys, useAccounts, useInvalidateMail, useProviders } from '../api/hooks';
 import { formatRelative } from '../lib/format';
-import { navigate } from '../lib/router';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { Icon, ProviderIcon } from '../components/Icon';
+import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toast';
+import { AddAccountPanel } from './AddAccount';
 import { PasswordAccountForm } from './PasswordAccountForm';
+import { useOAuthPopup } from './useOAuthPopup';
 import { SectionHead } from './ui';
 import styles from './Settings.module.css';
 
@@ -22,35 +23,6 @@ const COLORS = [
   '#b8892f',
   '#6b7280',
 ];
-
-/**
- * Opens the provider's consent screen in a popup. The popup is opened
- * synchronously (before the API call) so browsers don't block it.
- */
-function useOAuthPopup() {
-  const qc = useQueryClient();
-  const toast = useToast();
-  return async (path: string, body: object = {}) => {
-    const popup = window.open('about:blank', 'emailbucket-oauth', 'width=520,height=700');
-    try {
-      const { authUrl } = await api.post<{ authUrl: string }>(path, body);
-      if (popup) {
-        popup.location.href = authUrl;
-        const timer = setInterval(() => {
-          if (popup.closed) {
-            clearInterval(timer);
-            void qc.invalidateQueries({ queryKey: keys.accounts });
-          }
-        }, 700);
-      } else {
-        window.location.href = authUrl;
-      }
-    } catch (err) {
-      popup?.close();
-      toast(err instanceof Error ? err.message : 'Could not start sign-in', 'error');
-    }
-  };
-}
 
 function StatusBadge({ account }: { account: AccountDto }) {
   if (account.syncPaused) return <span className="badge">Paused</span>;
@@ -72,63 +44,6 @@ function StatusBadge({ account }: { account: AccountDto }) {
         </span>
       );
   }
-}
-
-function AddAccountMenu({
-  providers,
-  onPick,
-}: {
-  providers: ProviderDto[];
-  onPick: (p: ProviderDto) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
-  const visible = providers.filter((p) => !p.hidden);
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        className="btn btn-primary"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        <Icon name="plus" size={14} /> Add account
-      </button>
-      {open && (
-        <div className={styles.menu} role="menu">
-          {visible.map((p) => (
-            <button
-              key={p.id}
-              role="menuitem"
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false);
-                onPick(p);
-              }}
-            >
-              <ProviderIcon svg={p.icon} />
-              {p.displayName}
-              {!p.configured && <span className={styles.menuHint}>Set up first</span>}
-            </button>
-          ))}
-          {visible.length === 0 && <div className={styles.emptyRow}>No providers registered.</div>}
-        </div>
-      )}
-    </div>
-  );
 }
 
 function AccountEditor({ account, onDone }: { account: AccountDto; onDone: () => void }) {
@@ -201,7 +116,7 @@ export function AccountsSection() {
   const startOAuth = useOAuthPopup();
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AccountDto | null>(null);
-  const [connecting, setConnecting] = useState<ProviderDto | null>(null);
+  const [adding, setAdding] = useState(false);
   const [signInFor, setSignInFor] = useState<string | null>(null);
   const providerMap = new Map((providers.data ?? []).map((p) => [p.id, p]));
 
@@ -225,19 +140,6 @@ export function AccountsSection() {
     onError: (err) => toast(err.message, 'error'),
   });
 
-  const pickProvider = (p: ProviderDto) => {
-    if (p.authType !== 'oauth2') {
-      setConnecting(p);
-      return;
-    }
-    if (!p.configured) {
-      toast(`Add your ${p.displayName} OAuth credentials first.`);
-      navigate('/settings/providers');
-      return;
-    }
-    void startOAuth('/accounts/connect', { providerId: p.id });
-  };
-
   const list = accounts.data ?? [];
 
   return (
@@ -245,35 +147,23 @@ export function AccountsSection() {
       <SectionHead
         title="Accounts"
         description="Each account syncs on its own and keeps its own mail. Nothing is forwarded or merged at the provider."
-        action={<AddAccountMenu providers={providers.data ?? []} onPick={pickProvider} />}
+        action={
+          !adding && (
+            <button className="btn btn-primary" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={14} /> Add account
+            </button>
+          )
+        }
       />
-      {connecting && (
-        <div className={styles.group}>
-          <header className={styles.groupHead}>
-            <h3 className={styles.groupTitle}>Add {connecting.displayName}</h3>
-          </header>
-          {connecting.description && (
-            <p className={styles.connectIntro}>{connecting.description}</p>
-          )}
-          <PasswordAccountForm
-            provider={connecting}
-            onDone={() => setConnecting(null)}
-            onCancel={() => setConnecting(null)}
-          />
-        </div>
+      {adding && (
+        <AddAccountPanel providers={providers.data ?? []} onClose={() => setAdding(false)} />
       )}
-      <div className={styles.group}>
-        {list.length === 0 && !connecting && (
+      <div className={styles.group} hidden={list.length === 0 && adding}>
+        {list.length === 0 && (
           <div className={styles.emptyRow}>
-            No accounts yet. Use <strong>Add account</strong> to connect Gmail, Outlook, or any
-            other mailbox over IMAP. Gmail and Outlook need the provider's OAuth credentials under{' '}
-            <a
-              href="/settings/providers"
-              onClick={(e) => (e.preventDefault(), navigate('/settings/providers'))}
-            >
-              Providers
-            </a>{' '}
-            first.
+            No accounts yet. Use <strong>Add account</strong> and enter your email address:
+            EmailBucket works out whether it's Gmail, Outlook or another mailbox and fills in the
+            settings.
           </div>
         )}
         {list.map((a) => {

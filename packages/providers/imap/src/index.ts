@@ -36,7 +36,10 @@ import {
 } from './normalize.js';
 import { chunk, formatUidSet, parseUidSet } from './uids.js';
 
+import { discoverServers } from './discover.js';
+
 export { readSettings, storeSettings, testOptions } from './connection.js';
+export { baseDomain, discoverServers, parseAutoconfig, type DiscoverDeps } from './discover.js';
 export * from './normalize.js';
 export * from './uids.js';
 
@@ -542,6 +545,10 @@ export const imapProvider: EmailProvider = {
   description:
     'Any mailbox that offers IMAP and SMTP: work and school mail, your own domain, Fastmail, iCloud, Yahoo and others. Signs in with the account password or an app password.',
   reauthHint: 'Enter the password again in Settings → Accounts.',
+
+  discoverSettings(ctx, email, { mx }) {
+    return discoverServers(ctx, email, mx);
+  },
 
   async connectAccount(_ctx, values) {
     const settings = readSettings(values);
