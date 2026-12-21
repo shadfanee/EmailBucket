@@ -114,6 +114,25 @@ describe('Outlook OAuth', () => {
     expect(tenantUrl.pathname).toContain('/contoso.onmicrosoft.com/');
   });
 
+  it('goes straight to the given account instead of looping through the picker', () => {
+    const url = (loginHint?: string) =>
+      new URL(
+        outlookProvider.getAuthUrl(ctx(fetch), {
+          state: 's',
+          codeChallenge: 'c',
+          ...(loginHint ? { loginHint } : {}),
+        }),
+      ).searchParams;
+    const work = url('me@university.example');
+    expect(work.get('login_hint')).toBe('me@university.example');
+    expect(work.has('prompt')).toBe(false);
+    expect(work.has('domain_hint')).toBe(false);
+    const personal = url('me@hotmail.co.uk');
+    expect(personal.get('domain_hint')).toBe('consumers');
+    expect(personal.has('prompt')).toBe(false);
+    expect(url().get('prompt')).toBe('select_account');
+  });
+
   it('exchanges the code and reads the profile (personal account without mail)', async () => {
     const { fetchFn } = fakeGraph({
       [`POST ${LOGIN}/token`]: () =>
@@ -142,6 +161,68 @@ describe('Outlook OAuth', () => {
     });
     await expect(outlookProvider.refreshAccessToken(ctx(fetchFn), 'rt')).rejects.toBeInstanceOf(
       ProviderAuthError,
+    );
+  });
+  it('signs in as a public client without a secret', async () => {
+    const { fetchFn, calls } = fakeGraph({
+      [`POST ${LOGIN}/token`]: () =>
+        json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 }),
+      [`GET ${GRAPH}/me`]: () => json({ mail: 'alex@outlook.com', displayName: 'Alex' }),
+    });
+    const publicCtx = { ...ctx(fetchFn), credentials: { clientId: 'app-id', tenant: 'common' } };
+    await outlookProvider.handleCallback(publicCtx, { code: 'c', codeVerifier: 'v' });
+    const body = new URLSearchParams(calls[0]!.body);
+    expect(body.get('client_id')).toBe('app-id');
+    expect(body.has('client_secret')).toBe(false);
+    expect(body.get('code_verifier')).toBe('v');
+    // With a secret (a "Web" registration) it is still sent.
+    const withSecret = fakeGraph({
+      [`POST ${LOGIN}/token`]: () => json({ access_token: 'at', expires_in: 3600 }),
+    });
+    await outlookProvider.refreshAccessToken(ctx(withSecret.fetchFn), 'rt');
+    expect(new URLSearchParams(withSecret.calls[0]!.body).get('client_secret')).toBe('secret');
+  });
+
+  it('explains setup mistakes', async () => {
+    const { fetchFn } = fakeGraph({
+      [`POST ${LOGIN}/token`]: () =>
+        json(
+          {
+            error: 'invalid_client',
+            error_description:
+              "AADSTS7000218: The request body must contain the following parameter: 'client_assertion' or 'client_secret'.",
+          },
+          401,
+        ),
+    });
+    await expect(
+      outlookProvider.handleCallback(ctx(fetchFn), { code: 'c', codeVerifier: 'v' }),
+    ).rejects.toThrow(/Mobile and desktop applications/);
+    expect(
+      outlookProvider.oauthErrorHint(
+        "AADSTS70002: The provided request must include a 'client_secret' input parameter.",
+      ),
+    ).toMatch(/Allow public client flows/);
+    expect(
+      outlookProvider.oauthErrorHint('invalid_request: AADSTS50011: The redirect URI'),
+    ).toMatch(/redirect URI/);
+    expect(outlookProvider.oauthErrorHint('access_denied: AADSTS65004: User declined')).toMatch(
+      /cancelled/,
+    );
+    expect(outlookProvider.oauthErrorHint('AADSTS90094: admin consent')).toMatch(/IT admins/);
+    expect(
+      outlookProvider.oauthErrorHint(
+        'unauthorized_client: The client does not exist or is not enabled for consumers.',
+      ),
+    ).toMatch(/AzureADandPersonalMicrosoftAccount/);
+    expect(outlookProvider.oauthErrorHint('something else')).toBeUndefined();
+  });
+
+  it('only needs the client ID', () => {
+    const required = outlookProvider.credentialFields.filter((f) => f.required).map((f) => f.key);
+    expect(required).toEqual(['clientId']);
+    expect(outlookProvider.setupSteps.some((s) => s.copy?.[0]?.value === '{redirectUri}')).toBe(
+      true,
     );
   });
 });

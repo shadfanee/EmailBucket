@@ -54,7 +54,13 @@ export async function oauthRoutes(app: FastifyInstance, { services }: AppOptions
       }
       const { code, state, error, error_description: description } = req.query;
       if (error) {
-        return callbackPage(false, description ? `${error}: ${description}` : error);
+        return callbackPage(
+          false,
+          services.accounts.explainOAuthError(
+            req.params.provider,
+            description ? `${error}: ${description}` : error,
+          ),
+        );
       }
       if (!code || !state)
         return callbackPage(false, 'The provider did not return an authorization code.');
@@ -67,7 +73,10 @@ export async function oauthRoutes(app: FastifyInstance, { services }: AppOptions
           { provider: req.params.provider, err: errorMessage(err) },
           'OAuth callback failed',
         );
-        return callbackPage(false, errorMessage(err));
+        return callbackPage(
+          false,
+          services.accounts.explainOAuthError(req.params.provider, errorMessage(err)),
+        );
       }
     },
   );

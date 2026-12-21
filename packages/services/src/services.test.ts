@@ -38,6 +38,15 @@ const oauthProvider: EmailProvider = {
     { key: 'clientId', label: 'Client ID', type: 'text', required: true, secret: false },
     { key: 'clientSecret', label: 'Client secret', type: 'secret', required: true, secret: true },
   ],
+  setupSteps: [
+    {
+      title: 'Register',
+      text: 'Paste the **redirect URI**.',
+      copy: [{ label: 'Redirect URI', value: '{redirectUri}' }],
+    },
+  ],
+  signInNote: 'Expect a warning.',
+  oauthErrorHint: (message) => (/mismatch/.test(message) ? 'Fix the redirect URI.' : undefined),
   getAuthUrl: (ctx, p) =>
     `https://auth.example/?client_id=${ctx.credentials.clientId}&state=${p.state}` +
     (p.loginHint ? `&login_hint=${encodeURIComponent(p.loginHint)}` : ''),
@@ -186,6 +195,19 @@ describe('provider credentials + OAuth', () => {
     );
     expect((await s.accounts.resolve('someone@example.com')).id).toBe(account.id);
     await s.accounts.remove(account.id);
+  });
+
+  it("describes the setup guide with this server's redirect URI", async () => {
+    const dto = await s.providers.describe(oauthProvider);
+    expect(dto.setupSteps[0]?.copy?.[0]?.value).toBe(
+      'http://localhost:8080/api/oauth/callback/oauthy',
+    );
+    expect(dto.signInNote).toBe('Expect a warning.');
+    expect(s.accounts.explainOAuthError('oauthy', 'redirect_uri_mismatch')).toBe(
+      'Fix the redirect URI. (redirect_uri_mismatch)',
+    );
+    expect(s.accounts.explainOAuthError('oauthy', 'other')).toBe('other');
+    expect(s.accounts.explainOAuthError('nope', 'other')).toBe('other');
   });
 
   it('passes the address from "Add account" on as a sign-in hint', async () => {

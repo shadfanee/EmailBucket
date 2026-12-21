@@ -9,7 +9,7 @@ import type {
   Folder,
   MessageAction,
 } from './types.js';
-import type { AuthType, CredentialField } from './provider.js';
+import type { AuthType, CredentialField, SetupStep } from './provider.js';
 
 export type {
   AccountStatus,
@@ -94,6 +94,9 @@ export interface ProviderDto {
   credentialFields: CredentialField[];
   /** The per-account sign-in form, for providers that sign in with a password. */
   accountFields: CredentialField[];
+  /** The one-time setup guide, with the redirect URI filled in. */
+  setupSteps: SetupStep[];
+  signInNote: string | null;
   configured: boolean;
   /** Current non-secret values. Secret values are never returned. */
   values: Record<string, string>;

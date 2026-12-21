@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { DiscoveryDto, ProviderDto } from '@emailbucket/core/api';
 import { api } from '../api/client';
-import { navigate } from '../lib/router';
 import { Icon, ProviderIcon } from '../components/Icon';
 import { PasswordAccountForm } from './PasswordAccountForm';
+import { ProviderSetup, richText } from './ProviderSetup';
 import { useOAuthPopup } from './useOAuthPopup';
 import styles from './Settings.module.css';
 
@@ -12,7 +12,8 @@ type Step =
   | { kind: 'email' }
   | { kind: 'found'; result: DiscoveryDto }
   | { kind: 'password'; result: DiscoveryDto | null; provider: ProviderDto }
-  | { kind: 'manual' };
+  | { kind: 'manual' }
+  | { kind: 'setup'; result: DiscoveryDto | null; provider: ProviderDto };
 
 function sourceText(result: DiscoveryDto): string {
   const p = result.password;
@@ -63,11 +64,12 @@ export function AddAccountPanel({
     },
   });
 
-  const oauth = (provider: ProviderDto, address?: string) => {
+  const oauth = (provider: ProviderDto, result: DiscoveryDto | null = null) => {
     if (!provider.configured) {
-      navigate('/settings/providers');
+      setStep({ kind: 'setup', result, provider });
       return;
     }
+    const address = result?.email;
     void startOAuth('/accounts/connect', {
       providerId: provider.id,
       ...(address ? { email: address } : {}),
@@ -143,6 +145,18 @@ export function AddAccountPanel({
         </div>
       </form>
     );
+  } else if (step.kind === 'setup') {
+    const { result, provider } = step;
+    const done = () => setStep(result ? { kind: 'found', result } : { kind: 'manual' });
+    body = (
+      <div className={styles.addSetup}>
+        <p className={styles.addIntro}>
+          <strong>One-time {provider.displayName} setup.</strong> Do this once, from any one of your
+          accounts. After that, every {provider.displayName} account just signs in.
+        </p>
+        <ProviderSetup provider={provider} onSaved={done} onCancel={done} hideDescription />
+      </div>
+    );
   } else if (step.kind === 'manual') {
     body = (
       <div className={styles.providerChoices} role="list">
@@ -212,14 +226,19 @@ export function AddAccountPanel({
             </div>
             {!match.configured && (
               <p className={styles.addIntro}>
-                Signing in with {match.displayName} needs a one-time setup under Providers: you
-                register EmailBucket with {match.displayName} and paste in what it gives you.
+                {match.displayName} needs a one-time setup first (about 10 minutes, guided step by
+                step). After that, this and every other {match.displayName} account just signs in.
                 {!result.match.passwordFallback &&
                   ` ${match.displayName} doesn't accept passwords from mail apps, so this is the only way to add this address.`}
               </p>
             )}
+            {match.configured && match.signInNote && (
+              <p className={`${styles.inlineNote} ${styles.noteInfo}`}>
+                {richText(match.signInNote)}
+              </p>
+            )}
             <div className={styles.formActions}>
-              <button className="btn btn-primary" onClick={() => oauth(match, result.email)}>
+              <button className="btn btn-primary" onClick={() => oauth(match, result)}>
                 {match.configured ? (
                   <>
                     Sign in with {match.displayName} <Icon name="external" size={13} />

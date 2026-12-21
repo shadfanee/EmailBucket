@@ -9,6 +9,7 @@ import {
   normalizeMessage,
   parseMessageId,
   pickFolders,
+  allMailFolder,
   threadIdOf,
   walkStructure,
 } from './normalize.js';
@@ -68,6 +69,13 @@ describe('pickFolders', () => {
       { path: 'INBOX', kind: 'inbox' },
       { path: 'Sent Items', kind: 'sent' },
     ]);
+  });
+
+  it("finds Gmail's All Mail folder for archiving", () => {
+    expect(allMailFolder([box('INBOX'), box('[Gmail]/All Mail', '\\All')])).toBe(
+      '[Gmail]/All Mail',
+    );
+    expect(allMailFolder([box('INBOX'), box('Archive', '\\Archive')])).toBeNull();
   });
 });
 

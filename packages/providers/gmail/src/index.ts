@@ -37,6 +37,19 @@ const FETCH_CONCURRENCY = 8;
 const REAUTH_HINT =
   'If your Google Cloud app is in "Testing" mode, Google expires refresh tokens after 7 days. Publish the app (set it to "In production") to stop this.';
 
+/** Advice for the sign-in errors people run into while setting up. */
+export function oauthErrorHint(message: string): string | undefined {
+  if (/redirect_uri_mismatch/i.test(message))
+    return "The redirect URI registered with Google doesn't match. Copy it again from Settings → Providers → Gmail into the OAuth client's Authorized redirect URIs.";
+  if (/invalid_client|unauthorized_client/i.test(message))
+    return "Google didn't accept the client ID or secret. Copy both again from the OAuth client in Google Cloud.";
+  if (/access_denied/i.test(message))
+    return 'Sign-in was cancelled or blocked. If Google said the app is in testing, publish it (Google Auth Platform → Audience → Publish app). Work or school accounts may only allow apps their admin approved.';
+  if (/admin_policy_enforced|org_internal/i.test(message))
+    return "This organisation's Google admin doesn't allow EmailBucket. Ask them to allow it, or use an app password if they permit those.";
+  return undefined;
+}
+
 // Monochrome envelope mark (not Google's logo).
 const ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 6.5v11A1.5 1.5 0 0 0 4.5 19H7v-8l5 4 5-4v8h2.5a1.5 1.5 0 0 0 1.5-1.5v-11L12 13z"/></svg>';
@@ -164,7 +177,7 @@ export const gmailProvider = {
   icon: ICON,
   authType: 'oauth2',
   description:
-    'Uses the Gmail API with your own Google Cloud OAuth client (type "Web application"). Add the redirect URI below to the client, and add yourself as a test user while the app is in Testing mode.',
+    'Gmail and Google Workspace accounts sign in through your own Google Cloud app. You set it up once with any Google account; then every Gmail account just signs in.',
   setupUrl: 'https://console.cloud.google.com/apis/credentials',
   reauthHint: REAUTH_HINT,
   detect: {
@@ -173,6 +186,52 @@ export const gmailProvider = {
     mx: [/(^|\.)google\.com$/, /(^|\.)googlemail\.com$/],
     imapPasswords: true,
   },
+  setupSteps: [
+    {
+      title: 'Create a Google Cloud project',
+      text: 'Sign in with any one of your Google accounts; it only owns the setup. Name the project **EmailBucket** and click **Create**.',
+      link: { label: 'Open "New project"', url: 'https://console.cloud.google.com/projectcreate' },
+    },
+    {
+      title: 'Turn on the Gmail API',
+      text: 'Check that the new project is selected at the top of the page, then click **Enable**.',
+      link: {
+        label: 'Open the Gmail API',
+        url: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com',
+      },
+    },
+    {
+      title: 'Describe the app',
+      text: 'Click **Get started**. App name: **EmailBucket**, support email: yours. Audience: **External**. Contact email: yours. Agree to the policy and click **Create**.',
+      link: {
+        label: 'Open Google Auth Platform',
+        url: 'https://console.cloud.google.com/auth/overview',
+      },
+    },
+    {
+      title: 'Allow Gmail access',
+      text: 'Click **Add or remove scopes**, paste the scope below into **Manually add scopes**, click **Add to table**, then **Update** and **Save**.',
+      link: { label: 'Open Data access', url: 'https://console.cloud.google.com/auth/scopes' },
+      copy: [{ label: 'Scope', value: SCOPE }],
+    },
+    {
+      title: 'Let all your accounts in',
+      text: "Under **Publishing status**, click **Publish app** and confirm. Then any of your Google accounts can sign in and stays signed in (in Testing, Google signs you out after 7 days and only allows listed test users). Nothing is listed publicly: it's your private app.",
+      link: { label: 'Open Audience', url: 'https://console.cloud.google.com/auth/audience' },
+    },
+    {
+      title: 'Create the sign-in client',
+      text: 'Application type: **Web application**. Under **Authorized redirect URIs**, click **Add URI** and paste the address below. Click **Create**, then copy the **Client ID** and **Client secret** into the fields below.',
+      link: {
+        label: 'Open "Create OAuth client"',
+        url: 'https://console.cloud.google.com/auth/clients/create',
+      },
+      copy: [{ label: 'Redirect URI', value: '{redirectUri}' }],
+    },
+  ],
+  signInNote:
+    "Google will say it hasn't verified the app. That's expected for your own private setup: click **Advanced**, then **Go to EmailBucket (unsafe)**, and allow access.",
+  oauthErrorHint,
   credentialFields: [
     {
       key: 'clientId',

@@ -116,7 +116,8 @@ async function tokenRequest(
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       client_id: ctx.credentials.clientId ?? '',
-      client_secret: ctx.credentials.clientSecret ?? '',
+      // Registered as a public client (mobile & desktop), the app has no secret: PKCE protects the code.
+      ...(ctx.credentials.clientSecret ? { client_secret: ctx.credentials.clientSecret } : {}),
       scope: SCOPES,
       ...params,
     }).toString(),
@@ -130,6 +131,8 @@ async function tokenRequest(
     ) {
       throw new ProviderAuthError(err.message, REAUTH_HINT);
     }
+    const hint = oauthErrorHint(err.message);
+    if (hint) throw new ProviderError(`${hint} (${err.message})`, 401);
     if (/invalid_client|AADSTS7000215|AADSTS7000222/i.test(err.message)) {
       throw new ProviderError(
         `${err.message}. Check the client ID and secret (and that the secret hasn't expired) in Settings → Providers.`,
@@ -139,6 +142,33 @@ async function tokenRequest(
     throw err;
   }
   return readJson<MicrosoftTokenResponse>(response);
+}
+
+/** Personal Microsoft account domains (Outlook.com, Hotmail, Live, MSN). */
+const CONSUMER_DOMAINS = [
+  /^(outlook|hotmail|live)\.[a-z]{2,3}(\.[a-z]{2})?$/,
+  /^(msn|windowslive|passport)\.com$/,
+];
+
+/** Advice for the sign-in errors people run into while setting up. */
+export function oauthErrorHint(message: string): string | undefined {
+  if (/AADSTS7000218|AADSTS70002\b/.test(message))
+    return 'Microsoft expects a client secret for this app. In the app registration, open Authentication: the redirect URI must be under "Mobile and desktop applications" (not "Web"), and "Allow public client flows" must be Yes. Save, wait a minute and sign in again.';
+  if (/AADSTS700025/.test(message))
+    return 'The app is registered as a public client, so it must not have a secret: clear the client secret in Settings → Providers → Outlook.';
+  if (/AADSTS50011/.test(message))
+    return "The redirect URI registered with Microsoft doesn't match. Copy it again from Settings → Providers → Outlook into the app registration's Authentication page.";
+  if (/not enabled for consumers/i.test(message))
+    return 'The app registration doesn\'t allow personal Microsoft accounts. In the app registration, open Manifest, set "signInAudience" to "AzureADandPersonalMicrosoftAccount" and "requestedAccessTokenVersion" (under "api") to 2, then Save and try again in a few minutes.';
+  if (/AADSTS700016|AADSTS50020|AADSTS50194/.test(message))
+    return 'Microsoft doesn\'t accept this kind of account for the app. In the app registration, check that the client ID is right and that Supported account types is "Accounts in any organizational directory and personal Microsoft accounts".';
+  if (/AADSTS(65001|90094|90095)|admin(istrator)? (approval|consent)/i.test(message))
+    return 'This organisation only lets its IT admins approve apps. Ask them to allow EmailBucket, or use an account you manage yourself.';
+  if (/access_denied|AADSTS65004|user (cancel|declin)/i.test(message))
+    return 'Sign-in was cancelled. Try again and accept the permissions.';
+  if (/AADSTS7000215|AADSTS7000222|invalid_client/i.test(message))
+    return "Microsoft didn't accept the client secret: it may be wrong or expired. Clear it in Settings → Providers → Outlook if the app is registered as a public client.";
+  return undefined;
 }
 
 function toTokens(res: MicrosoftTokenResponse): OAuthTokens {
@@ -270,19 +300,31 @@ export const outlookProvider = {
   icon: ICON,
   authType: 'oauth2',
   description:
-    'Uses Microsoft Graph with your own app registration in Microsoft Entra ID. Choose "Accounts in any organizational directory and personal Microsoft accounts", add the redirect URI below as a Web platform redirect, and create a client secret.',
+    'Outlook.com, Hotmail and Microsoft 365 accounts sign in through your own app registration with Microsoft. You register it once; then every Outlook account just signs in.',
   setupUrl: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
   reauthHint: REAUTH_HINT,
   detect: {
-    domains: [
-      /^(outlook|hotmail|live)\.[a-z]{2,3}(\.[a-z]{2})?$/,
-      /^(msn|windowslive|passport)\.com$/,
-    ],
+    domains: CONSUMER_DOMAINS,
     // Microsoft 365 on a custom domain.
     mx: [/\.protection\.outlook\.com$/, /\.mx\.microsoft$/],
     // Microsoft turned off password sign-in for IMAP and SMTP.
     imapPasswords: false,
   },
+  setupSteps: [
+    {
+      title: 'Register EmailBucket with Microsoft',
+      text: `Sign in with any one of your Microsoft accounts. Name: **EmailBucket**. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. Redirect URI: choose **Public client/native (mobile & desktop)** and paste the address below. Then click **Register**. Supported account types matters: without personal accounts, Outlook.com and Hotmail addresses can't sign in. If Microsoft says your account "does not exist in tenant 'Microsoft Services'", your personal account has no directory to register apps in: use a work or school account here, or create a free Azure account first.`,
+      link: {
+        label: 'Open "Register an application"',
+        url: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/CreateApplicationBlade/quickStartType~/null/isMSAApp~/false',
+      },
+      copy: [{ label: 'Redirect URI', value: '{redirectUri}' }],
+    },
+    {
+      title: 'Allow sign-in without a secret, and copy the client ID',
+      text: "Open **Authentication**, set **Allow public client flows** to **Yes** and click **Save**. Then, on the app's **Overview** page, copy **Application (client) ID** into the field below. No secret or API permissions are needed: each account approves mail access when it signs in.",
+    },
+  ],
   credentialFields: [
     {
       key: 'clientId',
@@ -296,9 +338,9 @@ export const outlookProvider = {
       key: 'clientSecret',
       label: 'Client secret value',
       type: 'secret',
-      required: true,
+      required: false,
       secret: true,
-      help: 'The secret’s Value, not its Secret ID.',
+      help: 'Only for apps registered with a "Web" redirect URI. Leave it blank for the "mobile & desktop" registration above.',
     },
     {
       key: 'tenant',
@@ -311,6 +353,8 @@ export const outlookProvider = {
     },
   ],
 
+  oauthErrorHint,
+
   getAuthUrl(ctx, { state, codeChallenge, loginHint }) {
     const params = new URLSearchParams({
       client_id: ctx.credentials.clientId ?? '',
@@ -321,9 +365,16 @@ export const outlookProvider = {
       state,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
-      prompt: 'select_account',
     });
-    if (loginHint) params.set('login_hint', loginHint);
+    if (loginHint) {
+      // Go straight to this account. Forcing the account picker as well loops back to the
+      // picker when the browser is signed in to both personal and work accounts.
+      params.set('login_hint', loginHint);
+      const domain = loginHint.split('@')[1]?.toLowerCase() ?? '';
+      if (CONSUMER_DOMAINS.some((re) => re.test(domain))) params.set('domain_hint', 'consumers');
+    } else {
+      params.set('prompt', 'select_account');
+    }
     return `${authority(ctx)}/authorize?${params.toString()}`;
   },
 

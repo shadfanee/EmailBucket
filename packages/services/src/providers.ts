@@ -76,6 +76,18 @@ export class ProviderConfigService {
       hidden: provider.hidden ?? false,
       credentialFields: provider.credentialFields,
       accountFields: provider.accountFields ?? [],
+      setupSteps: (provider.setupSteps ?? []).map((step) => ({
+        ...step,
+        ...(step.copy
+          ? {
+              copy: step.copy.map((c) => ({
+                ...c,
+                value: c.value.replaceAll('{redirectUri}', this.redirectUri(provider.id)),
+              })),
+            }
+          : {}),
+      })),
+      signInNote: provider.signInNote ?? null,
       configured: provider.credentialFields.length === 0 || this.isComplete(provider, merged),
       values,
       secretsSet,

@@ -92,6 +92,18 @@ export interface InitialSyncOptions {
   resumeCursor?: string;
 }
 
+/**
+ * One step of a provider's one-time setup, shown as a numbered guide in Settings.
+ * In `text`, `**bold**` marks names as they appear on the provider's page.
+ * In `copy` values, `{redirectUri}` becomes this server's redirect URI.
+ */
+export interface SetupStep {
+  title: string;
+  text: string;
+  link?: { label: string; url: string };
+  copy?: { label: string; value: string }[];
+}
+
 /** How the add-account wizard recognises addresses a provider hosts. */
 export interface DetectHints {
   /** The address's domain, e.g. /^gmail\.com$/. */
@@ -147,6 +159,12 @@ export interface EmailProvider {
   readonly hidden?: boolean;
   /** Hint shown to the user when re-authentication is required. */
   readonly reauthHint?: string;
+  /** A step-by-step guide to the one-time setup (OAuth client registration). */
+  readonly setupSteps?: SetupStep[];
+  /** Shown before each sign-in, e.g. what an "unverified app" warning means. */
+  readonly signInNote?: string;
+  /** Turns a sign-in error from the provider into advice, or returns undefined. */
+  oauthErrorHint?(message: string): string | undefined;
   /** Lets "Add account" pick this provider from an email address. */
   readonly detect?: DetectHints;
 

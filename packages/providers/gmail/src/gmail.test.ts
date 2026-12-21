@@ -383,3 +383,20 @@ describe('Gmail send and actions', () => {
     ]);
   });
 });
+
+describe('Gmail setup help', () => {
+  it('explains setup mistakes', () => {
+    expect(gmailProvider.oauthErrorHint('redirect_uri_mismatch')).toMatch(/redirect URI/);
+    expect(gmailProvider.oauthErrorHint('access_denied')).toMatch(/Publish app/);
+    expect(gmailProvider.oauthErrorHint('server_error')).toBeUndefined();
+  });
+
+  it('guides through publishing and the redirect URI', () => {
+    const text = gmailProvider.setupSteps.map((s) => s.text).join(' ');
+    expect(text).toMatch(/Publish app/);
+    expect(gmailProvider.setupSteps.flatMap((s) => s.copy ?? []).map((c) => c.value)).toEqual([
+      'https://www.googleapis.com/auth/gmail.modify',
+      '{redirectUri}',
+    ]);
+  });
+});

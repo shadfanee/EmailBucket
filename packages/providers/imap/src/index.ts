@@ -27,6 +27,7 @@ import {
   type ServerSettings,
 } from './connection.js';
 import {
+  allMailFolder,
   decodePart,
   groupByFolder,
   messageId,
@@ -383,9 +384,15 @@ async function folderFor(
   client: ImapFlow,
   kind: 'archive' | 'trash' | 'sent',
 ): Promise<string | null> {
-  const found = pickFolders(await client.list()).find((f) => f.kind === kind);
+  const list = await client.list();
+  const found = pickFolders(list).find((f) => f.kind === kind);
   if (found) return found.path;
   if (kind === 'sent') return null;
+  // Gmail archives by dropping the Inbox label; a new "Archive" folder would be a label.
+  if (kind === 'archive' && client.capabilities.has('X-GM-EXT-1')) {
+    const all = allMailFolder(list);
+    if (all) return all;
+  }
   const created = await client.mailboxCreate(kind === 'archive' ? 'Archive' : 'Trash');
   return created.path;
 }

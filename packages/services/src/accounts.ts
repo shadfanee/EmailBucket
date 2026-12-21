@@ -186,6 +186,13 @@ export class AccountService {
     });
   }
 
+  /** A sign-in error from the provider, with advice when the provider recognises it. */
+  explainOAuthError(providerId: string, message: string): string {
+    const provider = this.deps.registry.list().find((p) => p.id === providerId);
+    const hint = provider?.oauthErrorHint?.(message);
+    return hint ? `${hint} (${message})` : message;
+  }
+
   /** Completes an OAuth flow: exchanges the code, creates or re-authenticates the account. */
   async completeOAuth(providerId: string, state: string, code: string): Promise<AccountRow> {
     const [pending] = await this.deps.db

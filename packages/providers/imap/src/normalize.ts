@@ -81,6 +81,15 @@ export function pickFolders(list: ListResponse[]): { path: string; kind: Folder 
   });
 }
 
+/**
+ * Where archiving moves mail on Gmail, which has no Archive folder: "All Mail".
+ * Moving a message there only takes the Inbox label off, like Gmail's own Archive.
+ */
+export function allMailFolder(list: ListResponse[]): string | null {
+  const box = list.find((b) => b.specialUse === '\\All' && !b.flags.has('\\Noselect'));
+  return box?.path ?? null;
+}
+
 // ── Body structure ────────────────────────────────────────────────────────
 
 function filenameOf(node: MessageStructureObject): string | undefined {

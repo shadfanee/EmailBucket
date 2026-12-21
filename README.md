@@ -42,7 +42,7 @@ docker compose logs server      # look for "enter this setup code"
 
 Then add an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) and save the recovery codes it gives you. After that, EmailBucket shows a short setup screen; tick **Load demo data** if you'd like to look around first. See [Signing in](#signing-in) for passkeys and what to do if you're locked out.
 
-To connect a mailbox, go to **Settings → Accounts → Add account** and enter its address. EmailBucket works out how it signs in (see [Adding accounts](#adding-accounts)). Gmail and Outlook addresses need OAuth credentials from Google or Microsoft once (steps below), pasted in **Settings → Providers**; any other mailbox just needs its password.
+To connect a mailbox, go to **Settings → Accounts → Add account** and enter its address. EmailBucket works out how it signs in (see [Adding accounts](#adding-accounts)). The first Gmail or Outlook address takes a one-time, guided setup with Google or Microsoft (steps below); after that, every account of that kind just signs in. Any other mailbox just needs its password.
 
 | Service      | Address                     | Notes                                   |
 | ------------ | --------------------------- | --------------------------------------- |
@@ -56,7 +56,7 @@ To change ports or the public URL, copy `.env.example` to `.env` and edit it. If
 
 **Settings → Accounts → Add account** starts with the email address and picks the way in:
 
-- **Gmail and Outlook addresses**, and custom domains whose mail is hosted by Google Workspace or Microsoft 365 (found from the domain's MX records), sign in with Google or Microsoft. The address is passed on so the right account is preselected. If you haven't set up that provider yet, you're sent to **Settings → Providers** first. Gmail also offers _Use an app password instead_; Microsoft doesn't accept passwords from mail apps.
+- **Gmail and Outlook addresses**, and custom domains whose mail is hosted by Google Workspace or Microsoft 365 (found from the domain's MX records), sign in with Google or Microsoft. The address is passed on so the right account is preselected. If you haven't set up that provider yet, its one-time setup guide opens right there. Gmail also offers _Use an app password instead_; Microsoft doesn't accept passwords from mail apps.
 - **Everything else** uses IMAP and SMTP with the server settings filled in. EmailBucket looks for them, in this order, in the domain's own autoconfig file (`autoconfig.<domain>`, HTTPS only), [Mozilla's ISPDB](https://github.com/thunderbird/autoconfig) (the directory Thunderbird uses) for the domain and for its mail host's domain, DNS service records ([RFC 6186](https://www.rfc-editor.org/rfc/rfc6186)), and finally `imap.`, `mail.` and `smtp.` at the domain over a verified TLS connection. If nothing is found, the usual names are filled in and the server settings are shown so you can correct them.
 - **Choose the provider yourself** skips the lookup.
 
@@ -68,36 +68,30 @@ Gmail and Outlook need an OAuth client that **you** create, so your mail never p
 
 ### Google (Gmail)
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) and **create a project** (for example "EmailBucket").
-2. **Enable the Gmail API**: _APIs & Services → Library → Gmail API → Enable_.
-3. **Configure the OAuth consent screen**: _Google Auth Platform_ (formerly _OAuth consent screen_) → **Get started**.
-   - App name: anything, e.g. `EmailBucket`. Support email: yours.
-   - Audience: **External**. If you're the admin of a Google Workspace domain and only need that domain's accounts, you can choose **Internal**.
-   - Contact information: your email. Then finish.
-4. **Add the Gmail scope**: _Data Access → Add or remove scopes_, then add `https://www.googleapis.com/auth/gmail.modify` and save. This scope lets EmailBucket read, label, archive, trash and send.
-5. **Add yourself as a test user**: _Audience → Test users → Add users_, and enter every Gmail address you plan to connect.
-6. **Create the OAuth client**: _Clients → Create client_.
-   - Application type: **Web application**.
-   - Authorized redirect URIs: `http://localhost:8080/api/oauth/callback/gmail` (copy it from Settings → Providers → Gmail).
-   - Click **Create** and copy the **Client ID** and **Client secret**.
-7. In EmailBucket, open **Settings → Providers → Gmail**, paste both values and click **Save credentials**. Then use **Settings → Accounts → Add account → Gmail**.
+EmailBucket shows these steps, with links and copy buttons, under **Settings → Providers → Gmail**, and inside **Add account** the first time you add a Gmail address. Do them once, signed in with any one of your Google accounts; after that every Gmail and Google Workspace account just signs in.
 
-> **The 7-day token limit in "Testing" mode.** While your app's publishing status is **Testing**, Google expires refresh tokens after **7 days**. The account then shows _Needs re-auth_ and you have to sign in again. To stop this, go to _Audience → Publish app_ and switch the app to **In production**. Because `gmail.modify` is a restricted scope, Google will show an "unverified app" warning when you sign in. For your own use, choose _Advanced → Go to EmailBucket (unsafe)_ to continue. Unverified apps are limited to 100 users, and verification is only needed if you distribute the app to others. Apps with an **Internal** audience (Google Workspace) are not subject to the 7-day limit.
+1. [Create a Google Cloud project](https://console.cloud.google.com/projectcreate) named `EmailBucket`.
+2. [Enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in it.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), click **Get started**: app name `EmailBucket`, your email for support and contact, audience **External**.
+4. Under [Data access](https://console.cloud.google.com/auth/scopes), add the scope `https://www.googleapis.com/auth/gmail.modify`, which lets EmailBucket read, label, archive, trash and send.
+5. Under [Audience](https://console.cloud.google.com/auth/audience), click **Publish app**. In _Testing_, Google only lets listed test users in and expires their sign-in after 7 days; published, any of your accounts can sign in and stays signed in. Publishing doesn't list the app anywhere.
+6. [Create an OAuth client](https://console.cloud.google.com/auth/clients/create) of type **Web application** with the redirect URI shown in EmailBucket (`http://localhost:8080/api/oauth/callback/gmail` by default), and paste its client ID and secret into EmailBucket.
+
+When an account signs in, Google warns that it hasn't verified the app. That's expected for your own private app: choose **Advanced → Go to EmailBucket (unsafe)** and allow access. Unverified apps can have up to 100 users, and verification is only needed to offer the app to other people. Google Workspace accounts can only sign in if their admin allows third-party apps.
 
 ### Microsoft (Outlook.com, Hotmail, Microsoft 365)
 
-You need access to a Microsoft Entra tenant to register an app. The directory that comes with a free Azure account or a Microsoft 365 developer tenant works. Personal mailboxes can still sign in through it.
+Two steps, also shown in EmailBucket under **Settings → Providers → Outlook** and in **Add account**:
 
-1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) → **Identity → Applications → App registrations → New registration**.
-2. Name: `EmailBucket`.
-3. **Supported account types**: _Accounts in any organizational directory and personal Microsoft accounts_. This is what lets both personal and work accounts sign in.
-4. **Redirect URI**: platform **Web**, URI `http://localhost:8080/api/oauth/callback/outlook` (copy it from Settings → Providers → Outlook). Click **Register**.
-5. On the overview page, copy the **Application (client) ID**.
-6. **Create a client secret**: _Certificates & secrets → Client secrets → New client secret_. Copy the secret's **Value** (not the Secret ID). Note its expiry date; when it expires, create a new one and paste it into Settings.
-7. **Add Graph permissions**: _API permissions → Add a permission → Microsoft Graph → Delegated permissions_, then add `offline_access`, `User.Read`, `Mail.ReadWrite` and `Mail.Send`. Work or school tenants may require an admin to grant consent.
-8. In EmailBucket, open **Settings → Providers → Outlook**, paste the client ID and secret, leave **Tenant** as `common`, and save. Then use **Settings → Accounts → Add account → Outlook**.
+1. [Register an application](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/CreateApplicationBlade/quickStartType~/null/isMSAApp~/false), signed in with any one of your Microsoft accounts:
+   - Name: `EmailBucket`.
+   - Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**, so personal and work accounts can both sign in.
+   - Redirect URI: platform **Public client/native (mobile & desktop)**, URI `http://localhost:8080/api/oauth/callback/outlook` (copy it from EmailBucket).
+2. Under **Authentication**, set **Allow public client flows** to **Yes** and save. Then copy the **Application (client) ID** from the app's overview page into EmailBucket.
 
-`common` allows personal and work/school accounts. To restrict sign-in to one organization, put that tenant's ID or domain in the Tenant field instead.
+There's no client secret to create or renew, and no API permissions to add: each account approves mail access (`Mail.ReadWrite`, `Mail.Send`) when it signs in, and PKCE protects the sign-in. If Microsoft says your account has no directory, create a free Azure account first. Work and school accounts can only sign in if their organisation lets users approve apps; otherwise Microsoft shows _Need admin approval_ and only their IT can allow it.
+
+An existing registration with a **Web** redirect URI and a client secret keeps working: put the secret under **More options**. **Tenant** (also under More options) stays `common` unless you want to allow only one organisation.
 
 ### Other mail (IMAP and SMTP)
 
@@ -115,7 +109,7 @@ Any mailbox that offers IMAP (reading) and SMTP (sending) works: a university or
 
 - **Microsoft and Google accounts:** Microsoft no longer accepts passwords over IMAP for Outlook.com or Microsoft 365, so use the **Outlook** provider for those, including work and school accounts. Gmail works over IMAP with an app password, but the **Gmail** provider handles its labels better.
 - EmailBucket checks that it can sign in and send before it saves anything. The password is stored encrypted, like OAuth tokens. If it changes, the account shows _Needs re-auth_: use **Enter password**.
-- It syncs Inbox, Sent, Archive, Trash and Junk (shown under _Other_). Archiving moves mail to the server's Archive folder, and creates one if there isn't one. Sent mail is copied to Sent unless the server does that itself (Gmail and Microsoft do; change it under **Copy sent mail to Sent**).
+- It syncs Inbox, Sent, Archive, Trash and Junk (shown under _Other_). Archiving moves mail to the server's Archive folder, and creates one if there isn't one; on Gmail it takes the Inbox label off, like Gmail's own Archive. Sent mail is copied to Sent unless the server does that itself (Gmail and Microsoft do; change it under **Copy sent mail to Sent**).
 
 ## MCP server
 
