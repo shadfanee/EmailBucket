@@ -310,3 +310,20 @@
   font-size: var(--fs-xs);
   color: var(--text-faint);
 }
+
+.passwordDialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: var(--space-5);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+.passwordDialog::backdrop {
+  background: var(--overlay);
+}
+.passwordDialog form {
+  display: grid;
+  gap: var(--space-4);
+}

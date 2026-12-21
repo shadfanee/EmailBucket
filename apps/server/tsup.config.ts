@@ -2,7 +2,7 @@ import { defineConfig } from 'tsup';
 
 // Bundles the server and all dependencies into one file for the Docker image.
 export default defineConfig({
-  entry: { server: 'src/main.ts' },
+  entry: { server: 'src/main.ts', 'reset-login': 'src/reset-login.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node20',

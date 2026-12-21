@@ -14,6 +14,7 @@ import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { useToast } from './components/Toast';
 import { SettingsView } from './settings/SettingsView';
 import { SetupScreen } from './settings/SetupScreen';
+import { useSignOut } from './auth/AuthGate';
 import styles from './App.module.css';
 
 export function App() {
@@ -30,6 +31,7 @@ export function App() {
   const invalidateMail = useInvalidateMail();
   const accountList = accounts.data ?? [];
 
+  const signOut = useSignOut();
   const loadDemo = useMutation({
     mutationFn: () => api.post<{ added: number }>('/demo'),
     onSuccess: () => invalidateMail(),
@@ -145,6 +147,7 @@ export function App() {
         theme={theme}
         onTheme={setTheme}
         onShortcuts={() => setShortcutsOpen(true)}
+        onSignOut={() => signOut.mutate()}
       />
       <main className={styles.main}>{content}</main>
       {compose && (

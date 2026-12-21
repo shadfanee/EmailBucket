@@ -163,3 +163,58 @@ export interface ApiErrorDto {
   error: string;
   code?: string;
 }
+
+// ── Sign-in ─────────────────────────────────────────────────────────────
+
+/**
+ * Where the browser is in signing in:
+ * - `setup`: no password yet; needs the setup code from the server log.
+ * - `login`: signed out.
+ * - `second-factor`: password checked; needs an authenticator or recovery code.
+ * - `enroll-totp`: password checked, but no authenticator app is set up yet.
+ * - `signed-in`
+ */
+export type AuthStage = 'setup' | 'login' | 'second-factor' | 'enroll-totp' | 'signed-in';
+
+export interface AuthStatusDto {
+  stage: AuthStage;
+  /** True if a passkey can be used to sign in. */
+  passkeys: boolean;
+  /** Set while sign-in is locked after failed attempts. */
+  lockedUntil: string | null;
+}
+
+export interface TotpEnrollmentDto {
+  secret: string;
+  uri: string;
+  /** The `uri` as an SVG QR code. */
+  qrSvg: string;
+}
+
+export interface RecoveryCodesDto {
+  codes: string[];
+}
+
+export interface SecurityDto {
+  totpEnabled: boolean;
+  recoveryCodesLeft: number;
+  passkeys: PasskeyDto[];
+  sessions: SessionDto[];
+}
+
+export interface PasskeyDto {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface SessionDto {
+  id: string;
+  current: boolean;
+  method: string;
+  userAgent: string | null;
+  ip: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+}

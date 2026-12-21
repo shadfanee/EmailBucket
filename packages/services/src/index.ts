@@ -7,6 +7,7 @@ import { SyncEngine } from './sync.js';
 import { AuditService } from './audit.js';
 import { SendService } from './send.js';
 import { McpTokenService } from './mcp-tokens.js';
+import { AuthService } from './auth.js';
 
 export * from './deps.js';
 export * from './settings.js';
@@ -17,6 +18,7 @@ export * from './sync.js';
 export * from './audit.js';
 export * from './send.js';
 export * from './mcp-tokens.js';
+export * from './auth.js';
 
 export interface Services {
   deps: ServiceDeps;
@@ -28,6 +30,7 @@ export interface Services {
   audit: AuditService;
   send: SendService;
   mcpTokens: McpTokenService;
+  auth: AuthService;
 }
 
 export function createServices(deps: ServiceDeps): Services {
@@ -46,5 +49,6 @@ export function createServices(deps: ServiceDeps): Services {
     audit,
     send: new SendService(deps, accounts, messages, audit),
     mcpTokens: new McpTokenService(deps),
+    auth: new AuthService(deps, { publicUrl: deps.publicUrl }),
   };
 }

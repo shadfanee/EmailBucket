@@ -1,3 +1,5 @@
+export const UNAUTHENTICATED_EVENT = 'eb:unauthenticated';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -18,6 +20,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data: unknown = text ? JSON.parse(text) : null;
   if (!res.ok) {
     const err = (data ?? {}) as { error?: string; code?: string };
+    // Signed out (session expired, or signed out elsewhere): show the sign-in screen.
+    if (res.status === 401 && err.code === 'unauthenticated' && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(UNAUTHENTICATED_EVENT));
+    }
     throw new ApiError(err.error ?? `Request failed (${res.status})`, res.status, err.code);
   }
   return data as T;

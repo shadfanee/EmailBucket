@@ -13,9 +13,12 @@
   "dependencies": {
     "@emailbucket/core": "*",
     "@emailbucket/db": "*",
-    "drizzle-orm": "^0.45.4"
+    "@simplewebauthn/server": "^14.2.1",
+    "drizzle-orm": "^0.45.4",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
-    "@emailbucket/provider-demo": "*"
+    "@emailbucket/provider-demo": "*",
+    "@types/qrcode": "^1.5.6"
   }
 }

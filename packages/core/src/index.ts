@@ -9,3 +9,4 @@ export * from './time.js';
 export * from './mail/address.js';
 export * from './mail/mime.js';
 export * from './mail/text.js';
+export * from './auth.js';

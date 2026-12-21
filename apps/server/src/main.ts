@@ -64,6 +64,27 @@ async function main() {
     logger,
   });
 
+  const setupCode = await services.auth.ensureSetupCode();
+  if (setupCode) {
+    // Shown only here, so only someone who can read this machine's logs can set the password.
+    // Plain text on stderr as well as the JSON log line, so it's readable in `docker compose logs`.
+    logger.warn('no sign-in password is set yet: the setup code is printed below');
+    const row = (text: string) => `  │  ${text.padEnd(56)}│`;
+    process.stderr.write(
+      [
+        '',
+        `  ┌${'─'.repeat(58)}┐`,
+        row('EmailBucket has no sign-in password yet.'),
+        row(`Open ${config.publicUrl}`),
+        row(`and enter this setup code:  ${setupCode}`),
+        row('(A new code is made each time the server starts.)'),
+        `  └${'─'.repeat(58)}┘`,
+        '',
+        '',
+      ].join('\n'),
+    );
+  }
+
   await services.sync.start();
   await app.listen({ host: config.host, port: config.port });
   logger.info(`EmailBucket is running at ${config.publicUrl}`);

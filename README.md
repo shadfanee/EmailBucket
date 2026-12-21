@@ -17,6 +17,7 @@ EmailBucket is a self-hosted email app that runs on your own machine. It connect
 - **A focused three-pane UI**: light and dark themes, keyboard navigation, full-text search, and sandboxed HTML email with remote images blocked until you load them.
 - **Compose and reply** from a chosen account. Replies stay in the original thread.
 - **MCP server** over stdio and Streamable HTTP, with bearer tokens, a toggle that controls sending, and an audit log of every message sent.
+- **Sign-in with two factors**: a password plus an authenticator-app code, with optional passkeys and one-time recovery codes.
 - **Encrypted at rest**: refresh tokens and client secrets use AES-256-GCM with a master key that is generated on first run.
 - **Demo mode** with sample accounts, so you can try the UI and the MCP tools without connecting anything.
 - **Pluggable providers**: a new provider is one package that implements one interface.
@@ -31,7 +32,13 @@ cd EmailBucket
 docker compose up -d
 ```
 
-Open **http://localhost:8080**. On first launch EmailBucket generates a master encryption key and shows a short setup screen. Tick **Load demo data** if you'd like to look around first.
+Open **http://localhost:8080**. On first launch EmailBucket asks you to set a sign-in password, using a one-time setup code that only the server's log shows:
+
+```bash
+docker compose logs server      # look for "enter this setup code"
+```
+
+Then add an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) and save the recovery codes it gives you. After that, EmailBucket shows a short setup screen; tick **Load demo data** if you'd like to look around first. See [Signing in](#signing-in) for passkeys and what to do if you're locked out.
 
 To connect real accounts, create OAuth credentials with Google and/or Microsoft (steps below). Paste them in **Settings → Providers**, then go to **Settings → Accounts → Add account**.
 
@@ -269,10 +276,30 @@ flowchart LR
 - **The sync worker** runs inside the server process. Each account has its own cursor, schedule, failure count and status, so an error affects only that account.
 - **Actions and sends** go to the provider first and are then mirrored locally.
 
+## Signing in
+
+EmailBucket has one owner. Signing in takes your password **and** a 6-digit code from your authenticator app, so a leaked password alone isn't enough.
+
+- **Passkeys** (optional): in **Settings → Security**, add a passkey (fingerprint, face, device PIN, or your phone). A passkey replaces both the password and the code. Browsers allow passkeys only at `http://localhost` or on `https` addresses, so open EmailBucket at its `PUBLIC_URL`.
+- **Recovery codes**: you get 10 when you set up the authenticator app. Each one signs you in once instead of a code. Make new ones in **Settings → Security** when you run low.
+- **New phone**: **Settings → Security → Authenticator app → Replace**. The old app keeps working until the new one is confirmed.
+- **Sessions** stay signed in for 24 hours of inactivity, 30 days at most. **Settings → Security** lists every signed-in browser and can sign them out. Changing the password signs out all other browsers.
+- **Wrong passwords** lock sign-in after 5 tries, for 2 minutes at first and doubling up to an hour. A passkey still works while locked.
+
+**Locked out completely?** Reset the sign-in from the machine itself. Your mail, accounts and settings are kept; you set a new password and authenticator with a fresh setup code.
+
+```bash
+docker compose exec server node server/reset-login.js --yes && docker compose restart server
+docker compose logs server      # the new setup code
+
+npm run reset-login             # local development: then restart npm run dev
+```
+
 ## Security notes
 
-- **Local only.** Ports are published on `127.0.0.1`. The server also rejects requests whose `Host` header isn't local, which protects against DNS rebinding. The web UI has no login of its own: anyone who can reach port 8080 on your machine can read your mail, so don't expose it to a network.
+- **Local only.** Ports are published on `127.0.0.1`. The server also rejects requests whose `Host` header isn't local, which protects against DNS rebinding. Even with sign-in, keep it that way: put EmailBucket behind a VPN such as Tailscale, or an HTTPS reverse proxy, rather than opening the port to the internet.
 - **Encryption at rest.** OAuth client secrets, refresh tokens and access tokens are encrypted with AES-256-GCM. The 256-bit master key is generated on first run and stored as `master.key` (mode `0600`) in the data directory. Back it up: without it, stored credentials can't be decrypted. Alternatively, supply it via the `EMAILBUCKET_MASTER_KEY` environment variable (64 hex characters).
+- **Sign-in.** Passwords are hashed with scrypt. The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when `PUBLIC_URL` is https; the server stores only its SHA-256. Requests that change anything must come from EmailBucket's own page (the `Origin` header is checked), and the page can't be framed by other sites. Every API route except sign-in and the OAuth callback needs a fully signed-in session.
 - **MCP tokens** are random 256-bit values. Only a SHA-256 hash is stored, the token is shown once, and you can revoke it any time.
 - **No secrets in logs.** Request logs never include query strings (OAuth codes) or headers, and email bodies are never logged.
 - **HTML email** is sanitized with DOMPurify and rendered in a sandboxed iframe that can't run scripts. A strict Content-Security-Policy blocks remote images, fonts and stylesheets until you click _Load images_.

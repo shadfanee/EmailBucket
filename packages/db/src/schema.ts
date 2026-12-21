@@ -153,8 +153,78 @@ export const auditLog = pgTable(
   (t) => [index('audit_log_created_idx').on(t.createdAt.desc())],
 );
 
+// ── Sign-in (one owner) ──────────────────────────────────────────────────
+
+/** The owner's credentials. A single row with id 'owner'. */
+export const authOwner = pgTable('auth_owner', {
+  id: text('id').primaryKey(),
+  passwordHash: text('password_hash').notNull(),
+  /** TOTP secret, encrypted with the master key. Null until set up. */
+  totpSecretEnc: text('totp_secret_enc'),
+  totpEnabled: boolean('totp_enabled').notNull().default(false),
+  /** The last TOTP step accepted, so a code can't be used twice. */
+  totpLastCounter: integer('totp_last_counter'),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Browser sessions. Only a SHA-256 of the cookie value is stored. */
+export const authSessions = pgTable(
+  'auth_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tokenHash: text('token_hash').notNull().unique(),
+    /** False until the second factor (or a passkey) has been checked. */
+    verified: boolean('verified').notNull().default(false),
+    /** How the session was signed in: password+totp, password+recovery, passkey, setup. */
+    method: text('method').notNull(),
+    userAgent: text('user_agent'),
+    ip: text('ip'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('auth_sessions_expires_idx').on(t.expiresAt)],
+);
+
+/** One-time recovery codes. Only a SHA-256 is stored. */
+export const authRecoveryCodes = pgTable('auth_recovery_codes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  codeHash: text('code_hash').notNull().unique(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** WebAuthn credentials (passkeys). */
+export const authPasskeys = pgTable('auth_passkeys', {
+  /** The credential ID, base64url. */
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  /** COSE public key, base64url. */
+  publicKey: text('public_key').notNull(),
+  counter: integer('counter').notNull().default(0),
+  transports: text('transports')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+});
+
+/** Pending WebAuthn challenges. Short-lived and single use. */
+export const authChallenges = pgTable('auth_challenges', {
+  challenge: text('challenge').primaryKey(),
+  kind: text('kind').$type<'register' | 'login'>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
 export type ProviderConfigRow = typeof providerConfigs.$inferSelect;
 export type McpTokenRow = typeof mcpTokens.$inferSelect;
 export type AuditLogRow = typeof auditLog.$inferSelect;
+export type AuthOwnerRow = typeof authOwner.$inferSelect;
+export type AuthSessionRow = typeof authSessions.$inferSelect;
+export type AuthPasskeyRow = typeof authPasskeys.$inferSelect;

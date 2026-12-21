@@ -47,6 +47,11 @@ export async function oauthRoutes(app: FastifyInstance, { services }: AppOptions
     '/oauth/callback/:provider',
     async (req, reply) => {
       reply.type('text/html; charset=utf-8').header('cache-control', 'no-store');
+      if (!req.auth?.verified) {
+        return reply
+          .code(401)
+          .send(callbackPage(false, 'Sign in to EmailBucket first, then add the account again.'));
+      }
       const { code, state, error, error_description: description } = req.query;
       if (error) {
         return callbackPage(false, description ? `${error}: ${description}` : error);

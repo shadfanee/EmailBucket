@@ -26,6 +26,7 @@
     "mcp:http": "tsx apps/mcp/src/http.ts",
     "build": "npm run build -w @emailbucket/web && npm run build -w @emailbucket/server && npm run build -w @emailbucket/mcp",
     "start": "node apps/server/dist/server.js",
+    "reset-login": "tsx apps/server/src/reset-login.ts --yes",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",

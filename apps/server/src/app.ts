@@ -11,6 +11,7 @@ import {
 } from '@emailbucket/core';
 import { UserError, type Services } from '@emailbucket/services';
 import { registerRoutes } from './routes/index.js';
+import { registerAuthGuard } from './auth.js';
 
 export interface AppOptions {
   services: Services;
@@ -52,6 +53,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(421).send({ error: 'Unexpected Host header' });
     }
   });
+
+  // Sign-in: every API route except the sign-in ones needs a signed-in session.
+  registerAuthGuard(app, options.services);
 
   app.addHook('onResponse', async (req, reply) => {
     if (req.url.startsWith('/api/')) {

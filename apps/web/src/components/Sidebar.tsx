@@ -31,6 +31,7 @@ interface Props {
   theme: ThemePreference;
   onTheme: (t: ThemePreference) => void;
   onShortcuts: () => void;
+  onSignOut: () => void;
 }
 
 function Count({ value }: { value: number }) {
@@ -63,6 +64,7 @@ export function Sidebar({
   theme,
   onTheme,
   onShortcuts,
+  onSignOut,
 }: Props) {
   const scope = route.view === 'mail' ? route.scope : null;
   const folder = route.view === 'mail' ? route.folder : null;
@@ -173,6 +175,14 @@ export function Sidebar({
             aria-label="Keyboard shortcuts"
           >
             <Icon name="keyboard" />
+          </button>
+          <button
+            className="btn btn-ghost btn-icon btn-sm"
+            onClick={onSignOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <Icon name="logout" />
           </button>
         </div>
       </div>
