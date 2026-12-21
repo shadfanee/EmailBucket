@@ -35,6 +35,11 @@ export interface AccountDto {
   lastSyncedAt: string | null;
   initialSyncDone: boolean;
   isDemo: boolean;
+  /**
+   * For accounts that sign in with a password: the stored non-secret settings
+   * (server names, ports, user name), so the form can be shown filled in. Never the password.
+   */
+  settings: Record<string, string> | null;
 }
 
 export interface MessageSummaryDto {
@@ -87,6 +92,8 @@ export interface ProviderDto {
   setupUrl: string | null;
   hidden: boolean;
   credentialFields: CredentialField[];
+  /** The per-account sign-in form, for providers that sign in with a password. */
+  accountFields: CredentialField[];
   configured: boolean;
   /** Current non-secret values. Secret values are never returned. */
   values: Record<string, string>;

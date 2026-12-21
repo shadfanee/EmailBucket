@@ -8,6 +8,7 @@ import { navigate } from '../lib/router';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Icon, ProviderIcon } from '../components/Icon';
 import { useToast } from '../components/Toast';
+import { PasswordAccountForm } from './PasswordAccountForm';
 import { SectionHead } from './ui';
 import styles from './Settings.module.css';
 
@@ -200,6 +201,8 @@ export function AccountsSection() {
   const startOAuth = useOAuthPopup();
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AccountDto | null>(null);
+  const [connecting, setConnecting] = useState<ProviderDto | null>(null);
+  const [signInFor, setSignInFor] = useState<string | null>(null);
   const providerMap = new Map((providers.data ?? []).map((p) => [p.id, p]));
 
   const refresh = () => void qc.invalidateQueries({ queryKey: keys.accounts });
@@ -223,6 +226,10 @@ export function AccountsSection() {
   });
 
   const pickProvider = (p: ProviderDto) => {
+    if (p.authType !== 'oauth2') {
+      setConnecting(p);
+      return;
+    }
     if (!p.configured) {
       toast(`Add your ${p.displayName} OAuth credentials first.`);
       navigate('/settings/providers');
@@ -240,11 +247,26 @@ export function AccountsSection() {
         description="Each account syncs on its own and keeps its own mail. Nothing is forwarded or merged at the provider."
         action={<AddAccountMenu providers={providers.data ?? []} onPick={pickProvider} />}
       />
+      {connecting && (
+        <div className={styles.group}>
+          <header className={styles.groupHead}>
+            <h3 className={styles.groupTitle}>Add {connecting.displayName}</h3>
+          </header>
+          {connecting.description && (
+            <p className={styles.connectIntro}>{connecting.description}</p>
+          )}
+          <PasswordAccountForm
+            provider={connecting}
+            onDone={() => setConnecting(null)}
+            onCancel={() => setConnecting(null)}
+          />
+        </div>
+      )}
       <div className={styles.group}>
-        {list.length === 0 && (
+        {list.length === 0 && !connecting && (
           <div className={styles.emptyRow}>
-            No accounts yet. Use <strong>Add account</strong> to connect Gmail or Outlook. You'll
-            need to add the provider's OAuth credentials under{' '}
+            No accounts yet. Use <strong>Add account</strong> to connect Gmail, Outlook, or any
+            other mailbox over IMAP. Gmail and Outlook need the provider's OAuth credentials under{' '}
             <a
               href="/settings/providers"
               onClick={(e) => (e.preventDefault(), navigate('/settings/providers'))}
@@ -275,6 +297,10 @@ export function AccountsSection() {
                       onClick={() => void startOAuth(`/accounts/${a.id}/reauth`)}
                     >
                       Re-authenticate
+                    </button>
+                  ) : a.status === 'needs_reauth' && provider?.accountFields.length ? (
+                    <button className="btn btn-sm btn-primary" onClick={() => setSignInFor(a.id)}>
+                      Enter password
                     </button>
                   ) : (
                     <button
@@ -314,6 +340,15 @@ export function AccountsSection() {
                       Re-auth
                     </button>
                   )}
+                  {provider?.accountFields.length && a.status !== 'needs_reauth' ? (
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => setSignInFor(signInFor === a.id ? null : a.id)}
+                      title="Password and server settings"
+                    >
+                      Sign-in
+                    </button>
+                  ) : null}
                   <button
                     className="btn btn-sm btn-ghost btn-danger"
                     onClick={() => setRemoving(a)}
@@ -330,6 +365,14 @@ export function AccountsSection() {
                 </p>
               )}
               {editing === a.id && <AccountEditor account={a} onDone={() => setEditing(null)} />}
+              {signInFor === a.id && provider && (
+                <PasswordAccountForm
+                  provider={provider}
+                  account={a}
+                  onDone={() => setSignInFor(null)}
+                  onCancel={() => setSignInFor(null)}
+                />
+              )}
             </div>
           );
         })}

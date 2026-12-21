@@ -9,7 +9,7 @@ export type AuthType = 'oauth2' | 'password' | 'app-password' | 'none';
 export interface CredentialField {
   key: string;
   label: string;
-  type: 'text' | 'secret' | 'url' | 'select';
+  type: 'text' | 'secret' | 'url' | 'select' | 'email' | 'number';
   required: boolean;
   /** Secret values are encrypted at rest and never sent back to the browser. */
   secret: boolean;
@@ -17,6 +17,8 @@ export interface CredentialField {
   help?: string;
   defaultValue?: string;
   options?: { value: string; label: string }[];
+  /** Fields in the 'server' group are shown under a "Server settings" disclosure. */
+  group?: 'server';
 }
 
 export interface Logger {
@@ -53,7 +55,18 @@ export interface ProviderSession {
   accountEmail: string;
   /** Returns a valid access token. Pass `true` after a 401 to force a refresh. */
   getAccessToken(forceRefresh?: boolean): Promise<string>;
+  /**
+   * This account's own sign-in settings, for providers that sign in with a password
+   * (`accountFields`). Decrypted only for the session; empty for OAuth providers.
+   */
+  accountCredentials?: Record<string, string>;
 }
+
+/**
+ * Old provider id -> new provider id, for providers whose ids change when a
+ * message moves (IMAP UIDs are per folder). The local copy keeps up without a resync.
+ */
+export type MovedMessages = Map<string, string>;
 
 export interface DeletedRef {
   providerMessageId: string;
@@ -65,6 +78,8 @@ export interface DeletedRef {
 export interface SyncPage {
   messages: NormalizedMessage[];
   deleted: DeletedRef[];
+  /** Read/unread changes made elsewhere, for providers that can report them without the full message. */
+  readChanges?: { providerMessageId: string; isRead: boolean }[];
   /** Persisted after every page so an interrupted sync resumes where it left off. */
   cursor: string;
   /** False when more pages remain; the engine calls again with `cursor`. */
@@ -104,15 +119,31 @@ export interface EmailProvider {
   /** Hint shown to the user when re-authentication is required. */
   readonly reauthHint?: string;
 
-  getAuthUrl(
+  // OAuth providers (authType 'oauth2') implement these three.
+  getAuthUrl?(
     ctx: ProviderContext,
     params: { state: string; codeChallenge: string; loginHint?: string },
   ): string;
-  handleCallback(
+  handleCallback?(
     ctx: ProviderContext,
     params: { code: string; codeVerifier: string },
   ): Promise<{ tokens: OAuthTokens; profile: AccountProfile }>;
-  refreshAccessToken(ctx: ProviderContext, refreshToken: string): Promise<OAuthTokens>;
+  refreshAccessToken?(ctx: ProviderContext, refreshToken: string): Promise<OAuthTokens>;
+
+  /**
+   * Password providers (authType 'password' or 'app-password') describe the form for
+   * one account here, e.g. address, password and server settings.
+   */
+  readonly accountFields?: CredentialField[];
+  /**
+   * Checks that the values sign in (and can send), and returns the profile plus the
+   * settings to store for the account, encrypted. Throws ProviderAuthError for a
+   * wrong password and ProviderError for anything else the user should see.
+   */
+  connectAccount?(
+    ctx: ProviderContext,
+    values: Record<string, string>,
+  ): Promise<{ profile: AccountProfile; credentials: Record<string, string> }>;
 
   initialSync(session: ProviderSession, options: InitialSyncOptions): Promise<SyncPage>;
   incrementalSync(session: ProviderSession, cursor: string): Promise<SyncPage>;
@@ -121,8 +152,11 @@ export interface EmailProvider {
   sendMessage(session: ProviderSession, draft: OutgoingDraft): Promise<SentResult>;
 
   markRead(session: ProviderSession, providerMessageIds: string[], read: boolean): Promise<void>;
-  archive(session: ProviderSession, providerMessageIds: string[]): Promise<void>;
-  trash(session: ProviderSession, providerMessageIds: string[]): Promise<void>;
+  // Providers whose ids don't change on a move return nothing.
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+  archive(session: ProviderSession, providerMessageIds: string[]): Promise<void | MovedMessages>;
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+  trash(session: ProviderSession, providerMessageIds: string[]): Promise<void | MovedMessages>;
 
   getAttachment?(
     session: ProviderSession,

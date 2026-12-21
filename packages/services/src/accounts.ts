@@ -3,9 +3,12 @@ import { accounts, oauthStates, type AccountRow } from '@emailbucket/db';
 import {
   createPkcePair,
   decrypt,
+  decryptJson,
   encrypt,
+  encryptJson,
   errorMessage,
   ProviderAuthError,
+  ProviderError,
   randomToken,
   type EmailProvider,
   type OAuthTokens,
@@ -55,7 +58,26 @@ export class AccountService {
       lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null,
       initialSyncDone: row.initialSyncDone,
       isDemo: row.isDemo,
+      settings: this.publicSettings(row, provider),
     };
+  }
+
+  /** The non-secret part of a password account's settings, for showing the form filled in. */
+  private publicSettings(
+    row: AccountRow,
+    provider: EmailProvider | null,
+  ): Record<string, string> | null {
+    if (!provider?.accountFields?.length || !row.credentialsEnc) return null;
+    const stored = this.storedCredentials(row);
+    const out: Record<string, string> = {};
+    for (const f of provider.accountFields) if (!f.secret) out[f.key] = stored[f.key] ?? '';
+    return out;
+  }
+
+  private storedCredentials(row: AccountRow): Record<string, string> {
+    return row.credentialsEnc
+      ? decryptJson<Record<string, string>>(row.credentialsEnc, this.deps.masterKey)
+      : {};
   }
 
   async list(): Promise<AccountRow[]> {
@@ -136,7 +158,7 @@ export class AccountService {
   /** Starts an OAuth flow and returns the provider's consent URL. */
   async startOAuth(providerId: string, accountId?: string): Promise<string> {
     const provider = this.deps.registry.get(providerId);
-    if (provider.authType !== 'oauth2')
+    if (provider.authType !== 'oauth2' || !provider.getAuthUrl)
       throw new UserError(`${provider.displayName} does not use OAuth`);
     const account = accountId ? await this.get(accountId) : null;
     if (account && account.providerId !== providerId) throw new UserError('Provider mismatch');
@@ -172,6 +194,7 @@ export class AccountService {
       throw new UserError('The sign-in took too long and expired. Please try again.');
     }
     const provider = this.deps.registry.get(providerId);
+    if (!provider.handleCallback) throw new UserError(`${provider.displayName} does not use OAuth`);
     const ctx = await this.providers.getContext(provider);
     const { tokens, profile } = await provider.handleCallback(ctx, {
       code,
@@ -220,6 +243,104 @@ export class AccountService {
           accessTokenEnc: encrypt(tokens.accessToken, this.deps.masterKey),
           accessTokenExpiresAt: tokens.expiresAt,
           nextSyncAt: new Date(),
+        })
+        .returning(),
+    );
+    this.deps.logger.info({ accountId: row.id, providerId }, 'account connected');
+    return row;
+  }
+
+  // ── Password sign-in (IMAP/SMTP) ─────────────────────────────────────────
+
+  /**
+   * Connects an account that signs in with a password, or updates the settings of
+   * one (`accountId`: a changed password, or a re-auth). The provider checks the
+   * sign-in first, so nothing is stored for settings that don't work. A blank
+   * secret field keeps the stored one.
+   */
+  async connectWithPassword(
+    providerId: string,
+    values: Record<string, string>,
+    accountId?: string,
+  ): Promise<AccountRow> {
+    const provider = this.deps.registry.get(providerId);
+    if (!provider.connectAccount || !provider.accountFields)
+      throw new UserError(`${provider.displayName} does not sign in with a password`);
+    const account = accountId ? await this.get(accountId) : null;
+    if (account && account.providerId !== providerId) throw new UserError('Provider mismatch');
+
+    const input: Record<string, string> = {};
+    const stored = account ? this.storedCredentials(account) : {};
+    for (const f of provider.accountFields) {
+      const raw = values[f.key];
+      const value = typeof raw === 'string' ? (f.secret ? raw : raw.trim()) : '';
+      input[f.key] = value || (f.secret ? (stored[f.key] ?? '') : '') || f.defaultValue || '';
+      if (value.length > 1024) throw new UserError(`${f.label} is too long`);
+      if (f.required && !input[f.key]) throw new UserError(`${f.label} is required`);
+    }
+    const ctx = await this.providers.getContext(provider);
+    let result: Awaited<ReturnType<NonNullable<EmailProvider['connectAccount']>>>;
+    try {
+      result = await provider.connectAccount(ctx, input);
+    } catch (err) {
+      // A form error the user fixes, not a sign-out or a server fault.
+      if (err instanceof ProviderAuthError)
+        throw new UserError(`${err.message}${err.hint ? ` ${err.hint}` : ''}`, 'sign_in_failed');
+      if (err instanceof ProviderError) throw new UserError(err.message, 'connection_failed');
+      throw err;
+    }
+    const { profile, credentials } = result;
+    const email = profile.email.trim();
+    const credentialsEnc = encryptJson(credentials, this.deps.masterKey);
+    const fresh = {
+      credentialsEnc,
+      status: 'idle' as const,
+      statusMessage: null,
+      consecutiveFailures: 0,
+      nextSyncAt: new Date(),
+    };
+
+    if (account) {
+      if (account.email.toLowerCase() !== email.toLowerCase())
+        throw new UserError(
+          `These settings sign in as ${email}, but this account is ${account.email}.`,
+        );
+      return first(
+        await this.deps.db
+          .update(accounts)
+          .set(fresh)
+          .where(eq(accounts.id, account.id))
+          .returning(),
+      );
+    }
+    const [existing] = await this.deps.db
+      .select()
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.providerId, providerId),
+          sql`lower(${accounts.email}) = ${email.toLowerCase()}`,
+        ),
+      );
+    if (existing)
+      return first(
+        await this.deps.db
+          .update(accounts)
+          .set(fresh)
+          .where(eq(accounts.id, existing.id))
+          .returning(),
+      );
+    const count = (await this.list()).length;
+    const row = first(
+      await this.deps.db
+        .insert(accounts)
+        .values({
+          providerId,
+          email,
+          displayName: profile.displayName?.trim() || email,
+          color: ACCOUNT_COLORS[count % ACCOUNT_COLORS.length] ?? '#3b82f6',
+          position: count,
+          ...fresh,
         })
         .returning(),
     );
@@ -276,7 +397,7 @@ export class AccountService {
     let expiresAt = account.accessTokenExpiresAt?.getTime() ?? 0;
 
     const getAccessToken = async (forceRefresh = false): Promise<string> => {
-      if (provider.authType === 'none') return 'none';
+      if (provider.authType !== 'oauth2') return 'none';
       if (!forceRefresh && accessToken && expiresAt - Date.now() > 60_000) return accessToken;
       const inflight = this.refreshing.get(account.id);
       if (inflight) return inflight;
@@ -293,7 +414,13 @@ export class AccountService {
       }
     };
 
-    return { provider, session: { ctx, accountEmail: account.email, getAccessToken } };
+    const session: ProviderSession = { ctx, accountEmail: account.email, getAccessToken };
+    if (provider.accountFields) {
+      if (!account.credentialsEnc)
+        throw new ProviderAuthError('No sign-in settings are stored for this account');
+      session.accountCredentials = this.storedCredentials(account);
+    }
+    return { provider, session };
   }
 
   private async refresh(
@@ -303,12 +430,13 @@ export class AccountService {
   ): Promise<OAuthTokens> {
     // Re-read: another process may have rotated the refresh token.
     const fresh = await this.get(account.id);
-    if (!fresh.refreshTokenEnc) {
+    if (!fresh.refreshTokenEnc || !provider.refreshAccessToken) {
       throw new ProviderAuthError('No refresh token stored for this account', provider.reauthHint);
     }
     let tokens: OAuthTokens;
     try {
-      tokens = await provider.refreshAccessToken(
+      tokens = await provider.refreshAccessToken.call(
+        provider,
         ctx,
         decrypt(fresh.refreshTokenEnc, this.deps.masterKey),
       );

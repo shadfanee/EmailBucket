@@ -264,7 +264,7 @@ async function moveTo(
   );
 }
 
-export const outlookProvider: EmailProvider = {
+export const outlookProvider = {
   id: 'outlook',
   displayName: 'Outlook',
   icon: ICON,
@@ -481,6 +481,6 @@ export const outlookProvider: EmailProvider = {
       data: new Uint8Array(await response.arrayBuffer()),
     };
   },
-};
+} satisfies EmailProvider;
 
 export default outlookProvider;

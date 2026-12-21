@@ -105,6 +105,7 @@ export class SyncEngine {
       const apply = async (page: SyncPage) => {
         if (page.messages.length) await this.messages.upsertMany(id, page.messages);
         if (page.deleted.length) await this.messages.deleteRefs(id, page.deleted);
+        if (page.readChanges?.length) await this.messages.setReadState(id, page.readChanges);
         count += page.messages.length;
         cursor = page.cursor;
         await this.deps.db.update(accounts).set({ syncCursor: cursor }).where(eq(accounts.id, id));

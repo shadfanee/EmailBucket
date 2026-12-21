@@ -1,6 +1,7 @@
 import { ProviderRegistry } from '@emailbucket/core';
 import { demoProvider } from '@emailbucket/provider-demo';
 import { gmailProvider } from '@emailbucket/provider-gmail';
+import { imapProvider } from '@emailbucket/provider-imap';
 import { outlookProvider } from '@emailbucket/provider-outlook';
 
 /**
@@ -12,5 +13,6 @@ export function createProviderRegistry(): ProviderRegistry {
   return new ProviderRegistry()
     .register(gmailProvider)
     .register(outlookProvider)
+    .register(imapProvider)
     .register(demoProvider);
 }

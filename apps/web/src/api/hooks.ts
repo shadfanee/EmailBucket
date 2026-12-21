@@ -135,7 +135,11 @@ export function useMessageAction() {
         });
       }
     },
-    onSettled: invalidate,
+    onSettled: (_data, _err, body) => {
+      invalidate();
+      // The open message may have loaded before the action finished.
+      for (const id of body.ids) void qc.invalidateQueries({ queryKey: keys.message(id) });
+    },
   });
 }
 

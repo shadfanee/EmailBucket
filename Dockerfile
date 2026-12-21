@@ -10,6 +10,7 @@ COPY packages/services/package.json packages/services/
 COPY packages/providers/all/package.json packages/providers/all/
 COPY packages/providers/demo/package.json packages/providers/demo/
 COPY packages/providers/gmail/package.json packages/providers/gmail/
+COPY packages/providers/imap/package.json packages/providers/imap/
 COPY packages/providers/outlook/package.json packages/providers/outlook/
 COPY apps/server/package.json apps/server/
 COPY apps/mcp/package.json apps/mcp/

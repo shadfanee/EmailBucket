@@ -75,6 +75,7 @@ export class ProviderConfigService {
       setupUrl: provider.setupUrl ?? null,
       hidden: provider.hidden ?? false,
       credentialFields: provider.credentialFields,
+      accountFields: provider.accountFields ?? [],
       configured: provider.credentialFields.length === 0 || this.isComplete(provider, merged),
       values,
       secretsSet,

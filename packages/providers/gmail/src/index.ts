@@ -158,7 +158,7 @@ async function modify(
   }
 }
 
-export const gmailProvider: EmailProvider = {
+export const gmailProvider = {
   id: 'gmail',
   displayName: 'Gmail',
   icon: ICON,
@@ -396,6 +396,6 @@ export const gmailProvider: EmailProvider = {
       data,
     };
   },
-};
+} satisfies EmailProvider;
 
 export default gmailProvider;

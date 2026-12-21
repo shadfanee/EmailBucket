@@ -6,6 +6,7 @@ import {
   type DeletedRef,
   type Folder,
   type MessageAction,
+  type MovedMessages,
   type NormalizedMessage,
 } from '@emailbucket/core';
 import type {
@@ -263,6 +264,20 @@ export class MessageService {
     }
   }
 
+  async setReadState(
+    accountId: string,
+    changes: { providerMessageId: string; isRead: boolean }[],
+  ): Promise<void> {
+    for (const isRead of [true, false]) {
+      const ids = changes.filter((c) => c.isRead === isRead).map((c) => c.providerMessageId);
+      if (!ids.length) continue;
+      await this.deps.db
+        .update(messages)
+        .set({ isRead, updatedAt: new Date() })
+        .where(and(eq(messages.accountId, accountId), inArray(messages.providerMessageId, ids)));
+    }
+  }
+
   async deleteAllForAccount(accountId: string): Promise<void> {
     await this.deps.db.delete(messages).where(eq(messages.accountId, accountId));
   }
@@ -289,6 +304,8 @@ export class MessageService {
         const { provider, session } = await this.accounts.createSession(account);
         const providerIds = group.map((m) => m.providerMessageId);
         let set: Partial<MessageRow>;
+        // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
+        let moved: MovedMessages | void = undefined;
         switch (action) {
           case 'read':
           case 'unread':
@@ -296,14 +313,15 @@ export class MessageService {
             set = { isRead: action === 'read' };
             break;
           case 'archive':
-            await provider.archive(session, providerIds);
+            moved = await provider.archive(session, providerIds);
             set = { folder: 'archive' };
             break;
           case 'trash':
-            await provider.trash(session, providerIds);
+            moved = await provider.trash(session, providerIds);
             set = { folder: 'trash' };
             break;
         }
+        if (moved) await this.renameProviderIds(accountId, moved);
         await this.deps.db
           .update(messages)
           .set({ ...set, updatedAt: new Date() })
@@ -323,5 +341,19 @@ export class MessageService {
       }
     }
     return { updated, errors };
+  }
+
+  /** Follows messages whose provider id changed in a move (IMAP UIDs are per folder). */
+  private async renameProviderIds(accountId: string, moved: MovedMessages): Promise<void> {
+    for (const [from, to] of moved) {
+      // A sync that already saw the moved copy would collide with the rename.
+      await this.deps.db
+        .delete(messages)
+        .where(and(eq(messages.accountId, accountId), eq(messages.providerMessageId, to)));
+      await this.deps.db
+        .update(messages)
+        .set({ providerMessageId: to })
+        .where(and(eq(messages.accountId, accountId), eq(messages.providerMessageId, from)));
+    }
   }
 }

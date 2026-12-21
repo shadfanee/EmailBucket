@@ -327,3 +327,35 @@
   display: grid;
   gap: var(--space-4);
 }
+
+.serverSettings {
+  display: grid;
+  gap: var(--space-3);
+}
+.serverSettings > summary {
+  cursor: pointer;
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+}
+.serverSettings[open] > summary {
+  margin-bottom: var(--space-1);
+}
+.connectIntro {
+  padding: var(--space-3) var(--space-4) 0;
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+}
+.serverGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.serverGrid > :first-child,
+.serverGrid > :last-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .serverGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

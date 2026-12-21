@@ -32,7 +32,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:imap-server": "docker run -d --rm --name emailbucket-test-dovecot -e USER_PASSWORD=testpass -v \"$PWD/packages/providers/imap/test/dovecot.conf:/etc/dovecot/conf.d/test.conf:ro\" -p 127.0.0.1:31143:31143 dovecot/dovecot:2.4.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

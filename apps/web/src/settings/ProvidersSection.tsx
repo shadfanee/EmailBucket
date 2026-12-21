@@ -164,7 +164,7 @@ function ProviderForm({ provider }: { provider: ProviderDto }) {
 
 export function ProvidersSection() {
   const providers = useProviders();
-  const visible = (providers.data ?? []).filter((p) => !p.hidden);
+  const visible = (providers.data ?? []).filter((p) => !p.hidden && p.credentialFields.length > 0);
   return (
     <>
       <SectionHead

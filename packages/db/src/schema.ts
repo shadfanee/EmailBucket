@@ -56,6 +56,8 @@ export const accounts = pgTable(
     status: accountStatusEnum('status').notNull().default('idle'),
     statusMessage: text('status_message'),
     refreshTokenEnc: text('refresh_token_enc'),
+    /** Encrypted JSON: server settings and password, for accounts that sign in with a password. */
+    credentialsEnc: text('credentials_enc'),
     accessTokenEnc: text('access_token_enc'),
     accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
     syncCursor: text('sync_cursor'),

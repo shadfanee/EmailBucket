@@ -1,6 +1,6 @@
 # EmailBucket
 
-EmailBucket is a self-hosted email app that runs on your own machine. It connects several Gmail and Outlook accounts, keeps each one separate, and also gives you a single **All mail** bucket that shows everything together. Nothing is forwarded or merged at the provider. EmailBucket includes an [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude can read your mail and, if you allow it, send from the account you choose.
+EmailBucket is a self-hosted email app that runs on your own machine. It connects several Gmail, Outlook and other IMAP mail accounts, keeps each one separate, and also gives you a single **All mail** bucket that shows everything together. Nothing is forwarded or merged at the provider. EmailBucket includes an [MCP](https://modelcontextprotocol.io) server, so AI agents such as Claude can read your mail and, if you allow it, send from the account you choose.
 
 | Light                                                          | Dark                                                         |
 | -------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -10,10 +10,11 @@ EmailBucket is a self-hosted email app that runs on your own machine. It connect
 
 ## Features
 
-- **Gmail and Outlook**: personal Outlook.com/Hotmail and Microsoft 365 accounts both work. Gmail uses the Gmail REST API and Outlook uses Microsoft Graph, not IMAP.
+- **Gmail and Outlook**: personal Outlook.com/Hotmail and Microsoft 365 accounts both work. Gmail uses the Gmail REST API and Outlook uses Microsoft Graph.
+- **Any other mailbox over IMAP and SMTP**: work or school mail, your own domain, Fastmail, iCloud, Yahoo and more, with the account's password or an app password. No developer setup needed.
 - **Separate accounts plus All mail**: each account has its own view. All mail merges them by date, and an account color marks where each message came from.
 - **Everything is configured in the UI**: you paste your own OAuth client credentials and connect accounts in Settings. No accounts or secrets live in code or config files.
-- **Incremental sync**: Gmail uses `history.list`, Outlook uses Graph delta queries. Each account is polled on its own schedule with backoff, and one failing account never blocks the others.
+- **Incremental sync**: Gmail uses `history.list`, Outlook uses Graph delta queries, IMAP uses CONDSTORE where the server has it. Each account is polled on its own schedule with backoff, and one failing account never blocks the others.
 - **A focused three-pane UI**: light and dark themes, keyboard navigation, full-text search, and sandboxed HTML email with remote images blocked until you load them.
 - **Compose and reply** from a chosen account. Replies stay in the original thread.
 - **MCP server** over stdio and Streamable HTTP, with bearer tokens, a toggle that controls sending, and an audit log of every message sent.
@@ -40,7 +41,7 @@ docker compose logs server      # look for "enter this setup code"
 
 Then add an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) and save the recovery codes it gives you. After that, EmailBucket shows a short setup screen; tick **Load demo data** if you'd like to look around first. See [Signing in](#signing-in) for passkeys and what to do if you're locked out.
 
-To connect real accounts, create OAuth credentials with Google and/or Microsoft (steps below). Paste them in **Settings → Providers**, then go to **Settings → Accounts → Add account**.
+To connect a mailbox over IMAP, go to **Settings → Accounts → Add account → Other mail (IMAP)** and sign in with its password (see [Other mail](#other-mail-imap-and-smtp)). For Gmail and Outlook, create OAuth credentials with Google and/or Microsoft first (steps below), paste them in **Settings → Providers**, then use **Add account**.
 
 | Service      | Address                     | Notes                                   |
 | ------------ | --------------------------- | --------------------------------------- |
@@ -52,7 +53,7 @@ To change ports or the public URL, copy `.env.example` to `.env` and edit it. If
 
 ## Provider setup
 
-Each provider needs an OAuth client that **you** create, so your mail never passes through anyone else's app. This is a one-time step.
+Gmail and Outlook need an OAuth client that **you** create, so your mail never passes through anyone else's app. This is a one-time step. Other mail over IMAP needs no setup: see [Other mail](#other-mail-imap-and-smtp).
 
 ### Google (Gmail)
 
@@ -86,6 +87,24 @@ You need access to a Microsoft Entra tenant to register an app. The directory th
 8. In EmailBucket, open **Settings → Providers → Outlook**, paste the client ID and secret, leave **Tenant** as `common`, and save. Then use **Settings → Accounts → Add account → Outlook**.
 
 `common` allows personal and work/school accounts. To restrict sign-in to one organization, put that tenant's ID or domain in the Tenant field instead.
+
+### Other mail (IMAP and SMTP)
+
+Any mailbox that offers IMAP (reading) and SMTP (sending) works: a university or company mailbox, your own domain at a host, Fastmail, iCloud, Yahoo, Zoho, a server you run. Use **Settings → Accounts → Add account → Other mail (IMAP)** and enter the address and password.
+
+- **Password or app password.** If the account has 2-step verification, the normal password usually won't work over IMAP. Create an _app password_ in the account's security settings and use that instead.
+- **Server settings.** Left blank, EmailBucket tries `imap.` and `smtp.` at your address's domain with SSL/TLS (ports 993 and 465). If that's not right, open **Server settings**: your provider's help pages or your IT department list the values, usually as "IMAP settings". A few common ones:
+
+| Provider | IMAP server           | SMTP server                      |
+| -------- | --------------------- | -------------------------------- |
+| Fastmail | `imap.fastmail.com`   | `smtp.fastmail.com`, 465         |
+| iCloud   | `imap.mail.me.com`    | `smtp.mail.me.com`, 587 STARTTLS |
+| Yahoo    | `imap.mail.yahoo.com` | `smtp.mail.yahoo.com`, 465       |
+| Zoho     | `imap.zoho.com`       | `smtp.zoho.com`, 465             |
+
+- **Microsoft and Google accounts:** Microsoft no longer accepts passwords over IMAP for Outlook.com or Microsoft 365, so use the **Outlook** provider for those, including work and school accounts. Gmail works over IMAP with an app password, but the **Gmail** provider handles its labels better.
+- EmailBucket checks that it can sign in and send before it saves anything. The password is stored encrypted, like OAuth tokens. If it changes, the account shows _Needs re-auth_: use **Enter password**.
+- It syncs Inbox, Sent, Archive, Trash and Junk (shown under _Other_). Archiving moves mail to the server's Archive folder, and creates one if there isn't one. Sent mail is copied to Sent unless the server does that itself (Gmail and Microsoft do; change it under **Copy sent mail to Sent**).
 
 ## MCP server
 
@@ -181,7 +200,7 @@ export const fastmailProvider: EmailProvider = {
   id: 'fastmail',
   displayName: 'Fastmail',
   icon: '<svg viewBox="0 0 24 24">…</svg>',
-  authType: 'oauth2', // or 'app-password' for IMAP-style providers
+  authType: 'oauth2', // or 'password': see the IMAP provider for accountFields + connectAccount
   // The Settings UI renders the setup form from this list.
   credentialFields: [
     { key: 'clientId', label: 'Client ID', type: 'text', required: true, secret: false },
@@ -300,6 +319,7 @@ npm run reset-login             # local development: then restart npm run dev
 - **Local only.** Ports are published on `127.0.0.1`. The server also rejects requests whose `Host` header isn't local, which protects against DNS rebinding. Even with sign-in, keep it that way: put EmailBucket behind a VPN such as Tailscale, or an HTTPS reverse proxy, rather than opening the port to the internet.
 - **Encryption at rest.** OAuth client secrets, refresh tokens and access tokens are encrypted with AES-256-GCM. The 256-bit master key is generated on first run and stored as `master.key` (mode `0600`) in the data directory. Back it up: without it, stored credentials can't be decrypted. Alternatively, supply it via the `EMAILBUCKET_MASTER_KEY` environment variable (64 hex characters).
 - **Sign-in.** Passwords are hashed with scrypt. The session cookie is `HttpOnly`, `SameSite=Lax`, and `Secure` when `PUBLIC_URL` is https; the server stores only its SHA-256. Requests that change anything must come from EmailBucket's own page (the `Origin` header is checked), and the page can't be framed by other sites. Every API route except sign-in and the OAuth callback needs a fully signed-in session.
+- **IMAP passwords** are encrypted at rest like tokens, and only the server names and user name are ever sent back to the browser. EmailBucket checks server certificates and only talks to mail servers over TLS; an unencrypted connection is allowed only to a server on the same machine.
 - **MCP tokens** are random 256-bit values. Only a SHA-256 hash is stored, the token is shown once, and you can revoke it any time.
 - **No secrets in logs.** Request logs never include query strings (OAuth codes) or headers, and email bodies are never logged.
 - **HTML email** is sanitized with DOMPurify and rendered in a sandboxed iframe that can't run scripts. A strict Content-Security-Policy blocks remote images, fonts and stylesheets until you click _Load images_.
@@ -318,7 +338,7 @@ docker compose down -v      # deletes the database and the master key volumes
 rm -rf ./data               # local development data
 ```
 
-Removing an account in Settings deletes its local mail and tokens. To revoke EmailBucket's access at the provider as well, use [Google account permissions](https://myaccount.google.com/permissions) or [Microsoft account consent](https://account.live.com/consent/Manage) (for work accounts, _My Apps_).
+Removing an account in Settings deletes its local mail, tokens and stored password. To revoke EmailBucket's access at the provider as well, use [Google account permissions](https://myaccount.google.com/permissions) or [Microsoft account consent](https://account.live.com/consent/Manage) (for work accounts, _My Apps_).
 
 ## Development
 
@@ -340,6 +360,7 @@ Open http://localhost:5173. The API runs migrations on start. OAuth callbacks go
 | `npm run build`                          | Builds the web UI and bundles the server and MCP into single files                           |
 | `npm run mcp:stdio` / `npm run mcp:http` | Runs the MCP server locally                                                                  |
 | `npm run db:generate`                    | Generates a Drizzle migration after schema changes                                           |
+| `npm run test:imap-server`               | Starts a throwaway Dovecot for the IMAP tests; then run `IMAP_TEST_PORT=31143 npm test`      |
 
 ### Project structure
 
@@ -357,6 +378,7 @@ packages/
   providers/
     gmail/             Gmail REST API provider
     outlook/           Microsoft Graph provider
+    imap/              IMAP + SMTP provider (imapflow, mailparser, nodemailer)
     demo/              fake provider with sample mail
     all/               the provider registry (the one place providers are listed)
 docker-compose.yml     postgres + server + mcp

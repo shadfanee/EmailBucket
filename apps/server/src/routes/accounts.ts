@@ -16,9 +16,27 @@ export async function accountRoutes(app: FastifyInstance, { services }: AppOptio
     (await services.accounts.list()).map((a) => services.accounts.toDto(a)),
   );
 
+  const valuesSchema = z.record(z.string().max(64), z.string().max(1024));
+
   app.post('/accounts/connect', async (req) => {
     const { providerId } = z.object({ providerId: z.string() }).parse(req.body);
     return { authUrl: await services.accounts.startOAuth(providerId) };
+  });
+
+  // Accounts that sign in with a password (IMAP/SMTP). The server checks the sign-in first.
+  app.post('/accounts/connect-password', async (req) => {
+    const body = z.object({ providerId: z.string(), values: valuesSchema }).parse(req.body);
+    const row = await services.accounts.connectWithPassword(body.providerId, body.values);
+    void services.sync.syncAccount(row.id);
+    return services.accounts.toDto(row);
+  });
+
+  app.post<{ Params: { id: string } }>('/accounts/:id/credentials', async (req) => {
+    const { values } = z.object({ values: valuesSchema }).parse(req.body);
+    const account = await services.accounts.get(req.params.id);
+    const row = await services.accounts.connectWithPassword(account.providerId, values, account.id);
+    void services.sync.syncAccount(row.id);
+    return services.accounts.toDto(row);
   });
 
   app.post<{ Params: { id: string } }>('/accounts/:id/reauth', async (req) => {
