@@ -29,6 +29,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MCP_PUBLIC_URL: http://localhost:${MCP_PORT:-3100}/mcp
       RUNNING_IN_DOCKER: '1'
+      # 'on' offers the Gmail API provider (needs a Google Cloud project) next to app passwords.
+      EMAILBUCKET_GMAIL_API: ${EMAILBUCKET_GMAIL_API:-}
     ports:
       - '127.0.0.1:${PORT:-8080}:8080'
     volumes:
@@ -50,6 +52,7 @@ services:
       DATABASE_URL: postgres://emailbucket:${POSTGRES_PASSWORD:-emailbucket}@postgres:5432/emailbucket
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      EMAILBUCKET_GMAIL_API: ${EMAILBUCKET_GMAIL_API:-}
     ports:
       - '127.0.0.1:${MCP_PORT:-3100}:3100'
     volumes:

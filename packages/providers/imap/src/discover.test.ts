@@ -136,6 +136,17 @@ describe('discoverServers', () => {
     expect(r.values.imapHost).toBe('imap.example.com');
   });
 
+  it("points Gmail users to Google's app-password page", async () => {
+    const gmail = GMAIL_LIKE.replace('imap.example.com', 'imap.gmail.com');
+    const t = setup({ [`${ISPDB_URL}gmail.com`]: gmail });
+    const r = await discoverServers(t.ctx, 'me@gmail.com', [], t.deps);
+    expect(r.passwordHelp?.links[0]?.url).toBe('https://myaccount.google.com/apppasswords');
+    const other = setup({ [`${ISPDB_URL}corp.example`]: GMAIL_LIKE });
+    expect(
+      (await discoverServers(other.ctx, 'me@corp.example', [], other.deps)).passwordHelp,
+    ).toBeUndefined();
+  });
+
   it('follows HTTPS redirects but not HTTP ones', async () => {
     const safe = setup({
       'https://autoconfig.a.example/mail/config-v1.1.xml': {

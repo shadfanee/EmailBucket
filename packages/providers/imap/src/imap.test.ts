@@ -199,6 +199,18 @@ describe('normalizeMessage', () => {
 });
 
 describe('settings', () => {
+  it('takes the spaces out of a Gmail app password as Google shows it', () => {
+    const gmail = { email: 'me@gmail.com', imapHost: 'imap.gmail.com', smtpHost: 'smtp.gmail.com' };
+    expect(readSettings({ ...gmail, password: 'abcd efgh ijkl mnop' }).password).toBe(
+      'abcdefghijklmnop',
+    );
+    expect(readSettings({ ...gmail, password: 'my pass word' }).password).toBe('my pass word');
+    expect(
+      readSettings({ email: 'me@x.org', imapHost: 'imap.x.org', password: 'abcd efgh ijkl mnop' })
+        .password,
+    ).toBe('abcd efgh ijkl mnop');
+  });
+
   it('fills the usual defaults', () => {
     expect(readSettings({ email: 'Me@Corp.example', password: 'x' })).toMatchObject({
       username: 'Me@Corp.example',

@@ -10,7 +10,7 @@ EmailBucket is a self-hosted email app that runs on your own machine. It connect
 
 ## Features
 
-- **Gmail and Outlook**: personal Outlook.com/Hotmail and Microsoft 365 accounts both work. Gmail uses the Gmail REST API and Outlook uses Microsoft Graph.
+- **Gmail and Outlook**: Gmail signs in with an app password over IMAP, with no Google Cloud project. Personal Outlook.com/Hotmail and Microsoft 365 accounts use Microsoft Graph. (An optional Gmail REST API provider is still available.)
 - **Any other mailbox over IMAP and SMTP**: work or school mail, your own domain, Fastmail, iCloud, Yahoo and more, with the account's password or an app password. No developer setup needed.
 - **Add an account from just the address**: EmailBucket recognises Gmail and Outlook (including Google Workspace and Microsoft 365 on your own domain) and looks up the IMAP and SMTP servers for everything else, so usually you only type the password.
 - **Separate accounts plus All mail**: each account has its own view. All mail merges them by date, and an account color marks where each message came from.
@@ -42,7 +42,7 @@ docker compose logs server      # look for "enter this setup code"
 
 Then add an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis…) and save the recovery codes it gives you. After that, EmailBucket shows a short setup screen; tick **Load demo data** if you'd like to look around first. See [Signing in](#signing-in) for passkeys and what to do if you're locked out.
 
-To connect a mailbox, go to **Settings → Accounts → Add account** and enter its address. EmailBucket works out how it signs in (see [Adding accounts](#adding-accounts)). The first Gmail or Outlook address takes a one-time, guided setup with Google or Microsoft (steps below); after that, every account of that kind just signs in. Any other mailbox just needs its password.
+To connect a mailbox, go to **Settings → Accounts → Add account** and enter its address. EmailBucket works out how it signs in (see [Adding accounts](#adding-accounts)). Gmail and other mailboxes just need a password (for Gmail, an app password: EmailBucket links to the page that makes one). The first Outlook address takes a one-time, guided setup with Microsoft (steps below); after that, every Outlook account just signs in.
 
 | Service      | Address                     | Notes                                   |
 | ------------ | --------------------------- | --------------------------------------- |
@@ -56,7 +56,8 @@ To change ports or the public URL, copy `.env.example` to `.env` and edit it. If
 
 **Settings → Accounts → Add account** starts with the email address and picks the way in:
 
-- **Gmail and Outlook addresses**, and custom domains whose mail is hosted by Google Workspace or Microsoft 365 (found from the domain's MX records), sign in with Google or Microsoft. The address is passed on so the right account is preselected. If you haven't set up that provider yet, its one-time setup guide opens right there. Gmail also offers _Use an app password instead_; Microsoft doesn't accept passwords from mail apps.
+- **Outlook addresses**, and custom domains whose mail is hosted by Microsoft 365 (found from the domain's MX records), sign in with Microsoft. The address is passed on so Microsoft goes straight to that account. If you haven't set up Outlook yet, its one-time setup guide opens right there. Microsoft doesn't accept passwords from mail apps, so there is no password option.
+- **Gmail addresses**, including Google Workspace domains, go straight to the password form with Gmail's servers filled in, plus buttons that open Google's [app passwords](https://myaccount.google.com/apppasswords) page (and 2-Step Verification, which app passwords need).
 - **Everything else** uses IMAP and SMTP with the server settings filled in. EmailBucket looks for them, in this order, in the domain's own autoconfig file (`autoconfig.<domain>`, HTTPS only), [Mozilla's ISPDB](https://github.com/thunderbird/autoconfig) (the directory Thunderbird uses) for the domain and for its mail host's domain, DNS service records ([RFC 6186](https://www.rfc-editor.org/rfc/rfc6186)), and finally `imap.`, `mail.` and `smtp.` at the domain over a verified TLS connection. If nothing is found, the usual names are filled in and the server settings are shown so you can correct them.
 - **Choose the provider yourself** skips the lookup.
 
@@ -64,11 +65,21 @@ The lookup runs on your EmailBucket server. Mozilla's ISPDB only ever receives t
 
 ## Provider setup
 
-Gmail and Outlook need an OAuth client that **you** create, so your mail never passes through anyone else's app. This is a one-time step. Other mail over IMAP needs no setup: see [Other mail](#other-mail-imap-and-smtp).
+Outlook needs an app registration that **you** create with Microsoft, so your mail never passes through anyone else's app. It's a one-time step. Gmail and other mail over IMAP need no setup: see [Gmail](#gmail) and [Other mail](#other-mail-imap-and-smtp).
 
-### Google (Gmail)
+### Gmail
 
-EmailBucket shows these steps, with links and copy buttons, under **Settings → Providers → Gmail**, and inside **Add account** the first time you add a Gmail address. Do them once, signed in with any one of your Google accounts; after that every Gmail and Google Workspace account just signs in.
+Gmail accounts sign in with an **app password**: a 16-letter password Google generates for one app, which you can revoke any time.
+
+1. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/twosv) for the Google account, if it isn't on.
+2. Create an [app password](https://myaccount.google.com/apppasswords) named `EmailBucket`.
+3. In EmailBucket, **Add account**, enter the Gmail address and paste the app password.
+
+It syncs Inbox, Sent, Trash and Spam; archiving removes the Inbox label like Gmail's own Archive. Work or school Google accounts can only do this if their admin allows app passwords.
+
+#### Optional: the Gmail API provider
+
+The Gmail REST API provider syncs over Google's API instead of IMAP, but needs your own Google Cloud project. Set `EMAILBUCKET_GMAIL_API=on` (in `.env`, or in the environment for Docker Compose) to offer it; EmailBucket then shows these steps under **Settings → Providers → Gmail** and in **Add account**. Do them once, signed in with any one of your Google accounts; after that every Gmail account just signs in.
 
 1. [Create a Google Cloud project](https://console.cloud.google.com/projectcreate) named `EmailBucket`.
 2. [Enable the Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in it.
@@ -107,7 +118,7 @@ Any mailbox that offers IMAP (reading) and SMTP (sending) works: a university or
 | Yahoo    | `imap.mail.yahoo.com` | `smtp.mail.yahoo.com`, 465       |
 | Zoho     | `imap.zoho.com`       | `smtp.zoho.com`, 465             |
 
-- **Microsoft and Google accounts:** Microsoft no longer accepts passwords over IMAP for Outlook.com or Microsoft 365, so use the **Outlook** provider for those, including work and school accounts. Gmail works over IMAP with an app password, but the **Gmail** provider handles its labels better.
+- **Microsoft and Google accounts:** Microsoft no longer accepts passwords over IMAP for Outlook.com or Microsoft 365, so use the **Outlook** provider for those, including work and school accounts. Gmail works over IMAP with an app password: see [Gmail](#gmail).
 - EmailBucket checks that it can sign in and send before it saves anything. The password is stored encrypted, like OAuth tokens. If it changes, the account shows _Needs re-auth_: use **Enter password**.
 - It syncs Inbox, Sent, Archive, Trash and Junk (shown under _Other_). Archiving moves mail to the server's Archive folder, and creates one if there isn't one; on Gmail it takes the Inbox label off, like Gmail's own Archive. Sent mail is copied to Sent unless the server does that itself (Gmail and Microsoft do; change it under **Copy sent mail to Sent**).
 

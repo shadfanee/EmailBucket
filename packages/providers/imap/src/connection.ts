@@ -29,6 +29,13 @@ function port(value: string | undefined, fallback: number): number {
   return Number.isInteger(n) && n > 0 && n < 65536 ? n : fallback;
 }
 
+/** Google shows app passwords as "abcd efgh ijkl mnop"; Gmail wants them without the spaces. */
+function appPassword(password: string, imapHost: string): string {
+  return /(^|\.)gmail\.com$/.test(imapHost) && /^[a-z]{4}( [a-z]{4}){3}$/i.test(password.trim())
+    ? password.replace(/\s/g, '')
+    : password;
+}
+
 /** Reads stored or entered values into settings, filling the usual defaults. */
 export function readSettings(values: Record<string, string>): ServerSettings {
   const email = (values.email ?? '').trim();
@@ -40,7 +47,7 @@ export function readSettings(values: Record<string, string>): ServerSettings {
   const settings: ServerSettings = {
     email,
     username: (values.username || email).trim(),
-    password: values.password ?? '',
+    password: appPassword(values.password ?? '', imapHost),
     imapHost,
     imapPort: port(values.imapPort, imapSecurity === 'tls' ? 993 : 143),
     imapSecurity,

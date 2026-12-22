@@ -187,6 +187,24 @@ export function AddAccountPanel({
         <p className={styles.addIntro} role="status">
           {result ? sourceText(result) : provider.description}
         </p>
+        {result?.password?.passwordHelp && (
+          <div className={styles.passwordHelp}>
+            <p>{result.password.passwordHelp.text}</p>
+            <div className={styles.formActions}>
+              {result.password.passwordHelp.links.map((l, i) => (
+                <a
+                  key={l.url}
+                  className={`btn btn-sm ${i === 0 ? 'btn-primary' : ''}`}
+                  href={l.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {l.label} <Icon name="external" size={12} />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
         <PasswordAccountForm
           key={result?.email ?? provider.id}
           provider={provider}

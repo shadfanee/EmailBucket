@@ -126,6 +126,7 @@ export interface DiscoveryDto {
     source: 'autoconfig' | 'directory' | 'dns' | 'probe' | 'guess';
     summary: string;
     oauthOnly: boolean;
+    passwordHelp: { text: string; links: { label: string; url: string }[] } | null;
   } | null;
 }
 

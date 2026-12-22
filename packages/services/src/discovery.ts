@@ -50,6 +50,7 @@ export class DiscoveryService {
           source: found.source,
           summary: found.summary,
           oauthOnly: found.oauthOnly ?? false,
+          passwordHelp: found.passwordHelp ?? null,
         };
       } catch (err) {
         this.deps.logger.warn({ domain, err: String(err) }, 'server settings lookup failed');

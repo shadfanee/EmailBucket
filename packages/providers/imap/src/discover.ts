@@ -248,6 +248,29 @@ function smtpCandidates(domain: string): Server[] {
   ]);
 }
 
+// ── App passwords ────────────────────────────────────────────────────────
+
+/** Services that refuse the normal password over IMAP, and where to make an app password. */
+const APP_PASSWORDS: { host: RegExp; help: NonNullable<DiscoveredSettings['passwordHelp']> }[] = [
+  {
+    host: /^imap\.gmail\.com$/,
+    help: {
+      text: 'Gmail needs an app password here, not your normal password. Create one named "EmailBucket" and paste the 16 letters below. If Google says app passwords aren\'t available, turn on 2-Step Verification first. Work or school Google accounts can only do this if their admin allows it.',
+      links: [
+        { label: 'Create an app password', url: 'https://myaccount.google.com/apppasswords' },
+        {
+          label: 'Turn on 2-Step Verification',
+          url: 'https://myaccount.google.com/signinoptions/twosv',
+        },
+      ],
+    },
+  },
+];
+
+export function passwordHelpFor(imapHost: string): DiscoveredSettings['passwordHelp'] {
+  return APP_PASSWORDS.find((a) => a.host.test(imapHost))?.help;
+}
+
 // ── Putting it together ──────────────────────────────────────────────────
 
 const defaultDeps: DiscoverDeps = { resolveSrv: dnsResolveSrv, probe };
@@ -322,7 +345,13 @@ export async function discoverServers(
         port: 465,
         security: 'tls' as const,
       };
-    return { values: values(imap, smtp), source, summary: describe(imap, smtp) };
+    const help = passwordHelpFor(imap.host);
+    return {
+      values: values(imap, smtp),
+      source,
+      summary: describe(imap, smtp),
+      ...(help ? { passwordHelp: help } : {}),
+    };
   }
   if (found.some((f) => f?.oauthOnly)) {
     return {

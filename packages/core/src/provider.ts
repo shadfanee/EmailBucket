@@ -124,6 +124,8 @@ export interface DiscoveredSettings {
   summary: string;
   /** True when the mail service only allows OAuth sign-in, so a password won't work. */
   oauthOnly?: boolean;
+  /** How to get the password the service wants, e.g. its app-password page. */
+  passwordHelp?: { text: string; links: { label: string; url: string }[] };
 }
 
 export interface DiscoveryContext {

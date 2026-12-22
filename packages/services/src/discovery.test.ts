@@ -36,6 +36,14 @@ const imap: EmailProvider = {
       values: { imapHost: `imap.${email.split('@')[1]}` },
       source: 'directory',
       summary: 'imap.x',
+      ...(email.endsWith('@gmail.com')
+        ? {
+            passwordHelp: {
+              text: 'Use an app password.',
+              links: [{ label: 'Go', url: 'https://x' }],
+            },
+          }
+        : {}),
     };
   },
 };
@@ -77,6 +85,7 @@ describe('DiscoveryService', () => {
     expect(r.email).toBe('Someone@gmail.com');
     expect(r.match).toEqual({ providerId: 'google', via: 'domain', passwordFallback: true });
     expect(r.password?.values.imapHost).toBe('imap.gmail.com');
+    expect(r.password?.passwordHelp?.text).toBe('Use an app password.');
     expect(r.receivesMail).toBe(true);
   });
 
@@ -108,6 +117,7 @@ describe('DiscoveryService', () => {
       source: 'directory',
       summary: 'imap.x',
       oauthOnly: false,
+      passwordHelp: null,
     });
     expect(lookups.at(-1)?.signal).toBeInstanceOf(AbortSignal);
   });
